@@ -176,6 +176,17 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
   --flow-label-bg: var(--cs-paper);
   --flow-label-border: #475244;
   --flow-label-text: var(--cs-ink);
+  --canvas-nav-accent: #b3d4a1;
+  --canvas-nav-surface: var(--cs-paper);
+  --canvas-nav-border: #475244;
+  --canvas-nav-ink: var(--cs-ink);
+  --canvas-nav-muted: #b4bfb0;
+  --walkthrough-accent: #c5b6ff;
+  --walkthrough-progress: var(--walkthrough-accent);
+  --walkthrough-surface: var(--cs-paper);
+  --walkthrough-border: #475244;
+  --walkthrough-ink: var(--cs-ink);
+  --walkthrough-muted: #b4bfb0;
   min-width: 0;
   color: var(--cs-ink);
   font: 13px/1.4 Inter, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -237,7 +248,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
   outline: 2px solid #a99eff;
   outline-offset: -2px;
 }
-.canvas-shell .cs-screen-picker { justify-content: center; padding: 6px 10px; }
+.canvas-shell .cs-screen-picker { position: relative; justify-content: center; padding: 6px 10px; }
+.canvas-shell [data-walkthrough-tools] { position: absolute; right: 12px; }
 .canvas-shell :is(.cs-screen-picker, .cs-slot)[hidden] { display: none; }
 .canvas-shell .cs-viewport {
   position: relative;
@@ -636,6 +648,128 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
 .icr-ui textarea { color: #e9eee5; background: #181e18; border-color: #596956; }
 
 .reader-app .article-actions { display: flex; align-items: center; gap: 8px; }
+.icn-section {
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--canvas-nav-accent, #575c9b) 32%, transparent);
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--canvas-nav-accent, #575c9b) 6%, transparent);
+  color: var(--canvas-nav-muted, #545973);
+  font: 700 14px/1.4 system-ui, sans-serif;
+}
+.icn-section > span {
+  position: absolute;
+  inset: 8px 14px auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.icn-directory {
+  position: fixed;
+  z-index: 10;
+  inset: var(--canvas-nav-top, var(--review-panel-top, 64px)) auto var(--review-panel-bottom, 12px) 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: min(180px, calc(100vw - 24px));
+  pointer-events: none;
+  color: var(--canvas-nav-ink, #282b32);
+  font: 13px/1.4 system-ui, sans-serif;
+}
+.icn-directory button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+.icn-directory .icn-toggle, .icn-panel {
+  pointer-events: auto;
+  border: 1px solid var(--canvas-nav-border, #d9dce4);
+  border-radius: 9px;
+  background: var(--canvas-nav-surface, #fff);
+  box-shadow: 0 4px 14px #0002;
+}
+.icn-directory .icn-toggle { flex: none; padding: 6px 10px; font-weight: 650; }
+.icn-panel {
+  width: 100%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 6px;
+}
+.icn-panel[hidden], .icn-panel [hidden], .icn-section[hidden] { display: none; }
+.icn-panel section + section { border-top: 1px solid var(--canvas-nav-border, #d9dce4); margin-top: 4px; padding-top: 4px; }
+.icn-panel h3 { margin: 0; color: var(--canvas-nav-muted, #545973); font-size: 12px; }
+.icn-panel h3 > span { display: block; padding: 5px 8px; }
+.icn-panel :is(.icn-group, .icn-page) { width: 100%; padding: 6px 8px; border-radius: 6px; overflow-wrap: anywhere; }
+.icn-panel .icn-group { font-weight: 700; }
+.icn-panel .icn-page { padding-inline-start: 15px; }
+.icn-panel button:hover, .icn-panel [aria-current="page"], .icn-directory .icn-toggle[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--canvas-nav-accent, #575c9b) 15%, var(--canvas-nav-surface, #fff));
+}
+.icn-directory button:focus-visible { outline: 2px solid var(--canvas-nav-accent, #575c9b); outline-offset: -2px; }
+
+.icw-button {
+  appearance: none;
+  border: 1px solid var(--walkthrough-border, #d9dce4);
+  border-radius: 7px;
+  background: var(--walkthrough-surface, #fff);
+  color: var(--walkthrough-ink, #262633);
+  padding: 5px 8px;
+  font: 650 12px/1.4 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.icw-button:hover:not(:disabled), .icw-toggle[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--walkthrough-accent, #7954bb) 18%, var(--walkthrough-surface, #fff));
+}
+.icw-button:disabled { opacity: .46; cursor: default; }
+.icw-button:focus-visible { outline: 2px solid var(--walkthrough-accent, #7954bb); outline-offset: 2px; }
+.icw-panel[hidden], .icw-toggle[hidden],
+:is([data-icr-mode="edit"], [data-icr-mode="note"], [data-ics-active]) .icw-toggle,
+body:has([data-review-drawer][aria-expanded="true"]) .icw-toggle { display: none; }
+.icw-panel {
+  position: fixed;
+  z-index: 9;
+  left: 50%;
+  bottom: var(--review-panel-bottom, 12px);
+  transform: translateX(-50%);
+  width: min(510px, calc(100vw - 24px));
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--walkthrough-border, #d9dce4);
+  border-radius: 11px;
+  background: var(--walkthrough-surface, #fff);
+  color: var(--walkthrough-ink, #262633);
+  box-shadow: 0 6px 20px #0003;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+.icw-heading { display: flex; align-items: baseline; gap: 8px; }
+.icw-heading strong { overflow-wrap: anywhere; }
+.icw-progress {
+  flex: none;
+  color: var(--walkthrough-progress, #674ba3);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.icw-copy p { margin: 3px 0 0; color: var(--walkthrough-muted, #5a596a); overflow-wrap: anywhere; }
+.icw-actions { display: flex; gap: 5px; }
+[data-icw-target] { box-shadow: inset 0 0 0 4px var(--walkthrough-accent, #7954bb); }
+
+@media (max-width: 520px) {
+  .icw-panel { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .icw-actions { justify-content: flex-end; }
+}
+
 </style>
 </head>
 <body>
@@ -659,12 +793,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
       <button type="button" data-screen-picker="feed" aria-pressed="true">首页</button>
       <button type="button" data-screen-picker="profile" aria-pressed="false">我的</button>
     </div>
+    <div data-walkthrough-tools></div>
   </nav>
   <main class="cs-viewport" aria-label="意阅原型">
     <div class="cs-pan-surface" aria-hidden="true"></div>
     <div class="cs-stage" id="canvas-stage">
       <svg id="flow-svg"></svg>
-      <aside class="cs-style-overview" data-style-overview></aside>
+      <aside class="cs-style-overview" data-style-overview data-canvas-fit></aside>
       <div class="cs-slot" data-screen-slot="feed">
         <h2 class="cs-screen-name">首页</h2>
         <div class="cs-phone" data-screen-id="feed"><div class="phone-body"></div></div>
@@ -681,6 +816,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
       <button type="button" data-zoom="fit">适配全览</button>
     </div>
   </main>
+  <div data-canvas-nav></div>
 </div>
 
 <template id="style-type-samples">
@@ -699,12 +835,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
 </template>
 
 <script>
-function createCanvas({ onScenario } = {}) {
+function createCanvas({ onScenario, onVisibility } = {}) {
   const shell = document.querySelector('.canvas-shell');
   const viewport = shell.querySelector('.cs-viewport');
   const panSurface = shell.querySelector('.cs-pan-surface');
   const stage = shell.querySelector('.cs-stage');
-  const overview = stage.querySelector('[data-style-overview]');
   const picker = shell.querySelector('.cs-screen-picker');
   const slots = Array.from(shell.querySelectorAll('[data-screen-slot]'));
   const viewButtons = Array.from(shell.querySelectorAll('[data-view-button]'));
@@ -723,7 +858,11 @@ function createCanvas({ onScenario } = {}) {
   let transitionTimer;
   const specDrawer = () => document.querySelector('.ics-panel:not([hidden])');
   const reviewDrawer = () => specDrawer() || document.querySelector('.icr-panel:not([hidden])');
-  const canvas = { navigate, locate, fitToBounds, setScenario, layoutReview, onLayout: null };
+  const canvas = {
+    navigate, locate, fitToBounds, setScenario, layoutReview, onLayout: null,
+    get view() { return mode; },
+    get screen() { return screen; }
+  };
 
   function draw() {
     stage.style.transform = `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`;
@@ -748,20 +887,31 @@ function createCanvas({ onScenario } = {}) {
   function fit() {
     stopMove();
     fitOnResize = true;
-    const w = viewport.clientWidth;
-    const h = viewport.clientHeight;
-    if (!w || !h) return;
     const play = mode === 'play';
-    const left = play ? 0 : overview.offsetLeft;
-    const width = stage.offsetWidth - left;
-    const height = stage.offsetHeight;
+    const guide = play && shell.querySelector('.icw-panel:not([hidden])');
+    const w = viewport.clientWidth;
+    const h = guide
+      ? Math.min(viewport.clientHeight, guide.getBoundingClientRect().top - viewport.getBoundingClientRect().top)
+      : viewport.clientHeight;
+    if (!w || h <= 16) return;
+    let left = 0, top = 0, right = stage.offsetWidth, bottom = stage.offsetHeight;
+    if (!play) {
+      for (const item of stage.querySelectorAll(':scope > [data-canvas-fit]:not([hidden])')) {
+        left = Math.min(left, item.offsetLeft);
+        top = Math.min(top, item.offsetTop);
+        right = Math.max(right, item.offsetLeft + item.offsetWidth);
+        bottom = Math.max(bottom, item.offsetTop + item.offsetHeight);
+      }
+    }
+    const width = right - left;
+    const height = bottom - top;
     const drawer = specDrawer();
     if (drawer) {
       const { frame, scale } = frameFor(width, height, play ? 8 : 20, 1, drawer);
       if (!(scale > 0)) return;
       camera.scale = scale;
       camera.x = (frame.left + frame.right) / 2 - (left + width / 2) * scale;
-      camera.y = (frame.top + frame.bottom - height * scale) / 2;
+      camera.y = (frame.top + frame.bottom) / 2 - (top + height / 2) * scale;
     } else if (play) {
       camera.scale = Math.min(1, (w - 16) / width, (h - 16) / height);
       camera.x = (w - width * camera.scale) / 2;
@@ -769,7 +919,7 @@ function createCanvas({ onScenario } = {}) {
     } else {
       camera.scale = Math.min(1, (w - Math.min(60, w * .12)) / width, (h - 68) / height);
       camera.x = (w - width * camera.scale) / 2 - left * camera.scale;
-      camera.y = Math.max(16, (h - height * camera.scale - 34) / 2);
+      camera.y = Math.max(16, (h - height * camera.scale - 34) / 2) - top * camera.scale;
     }
     draw();
   }
@@ -826,6 +976,7 @@ function createCanvas({ onScenario } = {}) {
     for (const slot of slots) slot.hidden = mode === 'play' && slot.dataset.screenSlot !== screen;
     for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.viewButton === mode));
     for (const button of screenButtons) button.setAttribute('aria-pressed', String(button.dataset.screenPicker === screen));
+    onVisibility?.(mode, screen);
   }
 
   function setView(view) {
@@ -874,12 +1025,13 @@ function createCanvas({ onScenario } = {}) {
     }
   }
 
-  async function locate(id) {
+  async function locate(id, { fitScreen = false } = {}) {
     const slot = slots.find(slot => slot.dataset.screenSlot === id);
     if (!slot) return;
     if (mode === 'play') {
       navigate(id);
-    } else if (specDrawer()) {
+    } else if (fitScreen || specDrawer()) {
+      if (fitScreen) screen = id;
       const card = slot.querySelector('.cs-phone');
       await fitToBounds({ left: slot.offsetLeft, top: slot.offsetTop + card.offsetTop, width: card.offsetWidth, height: card.offsetHeight }, 1);
     } else if (centerScreen(id, true)) {
@@ -955,6 +1107,9 @@ function createCanvas({ onScenario } = {}) {
   new ResizeObserver(() => {
     if (fitOnResize || mode === 'play') fit();
   }).observe(viewport);
+  window.addEventListener('resize', () => {
+    if (mode === 'play') fit();
+  });
 
   syncVisibility();
   fit();
@@ -2044,6 +2199,260 @@ window.PrototypeSpecs = (() => {
   return { mount };
 })();
 
+
+// Inline this file after the canvas markup.
+window.PrototypeCanvasNav = (() => {
+  function button(label, className, action) {
+    const node = document.createElement('button');
+    node.type = 'button';
+    node.className = className;
+    node.textContent = label;
+    node.addEventListener('click', action);
+    return node;
+  }
+
+  function sectionBounds(pages) {
+    const frames = pages.map(page => page.frame).filter(frame => frame.offsetWidth && frame.offsetHeight);
+    if (!frames.length) return null;
+    const left = Math.min(...frames.map(frame => frame.offsetLeft)) - 16;
+    const top = Math.min(...frames.map(frame => frame.offsetTop)) - 34;
+    const right = Math.max(...frames.map(frame => frame.offsetLeft + frame.offsetWidth)) + 16;
+    const bottom = Math.max(...frames.map(frame => frame.offsetTop + frame.offsetHeight)) + 16;
+    return { left, top, width: right - left, height: bottom - top };
+  }
+
+  function mount({ stage, container, groups, locate, locateGroup }) {
+    const panel = document.createElement('nav');
+    panel.id = 'icn-directory';
+    panel.className = 'icn-panel';
+    panel.setAttribute('aria-label', '页面目录');
+    let view = 'canvas';
+    const toggle = button('目录', 'icn-toggle', () => setOpen(panel.hidden));
+    toggle.setAttribute('aria-label', '页面目录');
+    toggle.setAttribute('aria-controls', panel.id);
+    container.classList.add('icn-directory');
+    container.append(toggle, panel);
+
+    const entries = groups.map(({ title, pages }) => {
+      const frame = document.createElement('div');
+      frame.className = 'icn-section';
+      frame.dataset.canvasFit = '';
+      frame.setAttribute('aria-hidden', 'true');
+      const caption = document.createElement('span');
+      caption.textContent = title;
+      frame.append(caption);
+      stage.prepend(frame);
+
+      const heading = document.createElement('h3');
+      const label = document.createElement('span');
+      label.textContent = title;
+      const focusGroup = button(title, 'icn-group', () => {
+        const bounds = sectionBounds(pages);
+        setOpen(false, true);
+        if (bounds) locateGroup(bounds);
+      });
+      heading.append(label, focusGroup);
+      const rows = pages.map(page => {
+        const row = button(page.title, 'icn-page', () => {
+          setOpen(false, true);
+          locate(page.screen);
+        });
+        return { screen: page.screen, row };
+      });
+      const section = document.createElement('section');
+      section.append(heading, ...rows.map(({ row }) => row));
+      panel.append(section);
+      return { pages, frame, label, focusGroup, rows };
+    });
+
+    function setOpen(open, restoreFocus = false) {
+      panel.hidden = !open;
+      toggle.setAttribute('aria-expanded', String(open));
+      if (open) (panel.querySelector('[aria-current="page"]') || panel.querySelector('.icn-page'))?.focus({ preventScroll: true });
+      if (restoreFocus) toggle.focus({ preventScroll: true });
+    }
+
+    function layoutSections() {
+      for (const { pages, frame, label, focusGroup } of entries) {
+        const bounds = view === 'canvas' ? sectionBounds(pages) : null;
+        frame.hidden = !bounds;
+        focusGroup.hidden = !bounds || !locateGroup;
+        label.hidden = !focusGroup.hidden;
+        if (!bounds) continue;
+        for (const [key, value] of Object.entries(bounds)) frame.style[key] = value + 'px';
+      }
+    }
+
+    function refresh(nextView, screen) {
+      if (view !== nextView && !panel.hidden) setOpen(false, panel.contains(document.activeElement));
+      view = nextView;
+      layoutSections();
+      for (const { rows } of entries) {
+        for (const { screen: id, row } of rows) {
+          if (view === 'play' && id === screen) row.setAttribute('aria-current', 'page');
+          else row.removeAttribute('aria-current');
+        }
+      }
+    }
+
+    document.addEventListener('pointerdown', event => {
+      if (!panel.hidden && !container.contains(event.target)) setOpen(false);
+    }, true);
+    document.addEventListener('keydown', event => {
+      if (panel.hidden || event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setOpen(false, true);
+    }, true);
+    document.addEventListener('prototype:review-activate', () => setOpen(false));
+    const observer = new ResizeObserver(layoutSections);
+    for (const group of groups) {
+      for (const page of group.pages) observer.observe(page.frame);
+    }
+    setOpen(false);
+    layoutSections();
+    return { refresh };
+  }
+
+  return { mount };
+})();
+
+// Inline this file after the prototype's markup.
+window.PrototypeWalkthrough = (() => {
+  const typing = 'input, textarea, select, [contenteditable], [role="textbox"], [role="searchbox"], [role="combobox"]';
+
+  function element(tag, className) {
+    const node = document.createElement(tag);
+    node.className = className;
+    return node;
+  }
+
+  function button(label, action, className = 'icw-button') {
+    const node = element('button', className);
+    node.type = 'button';
+    node.textContent = label;
+    node.addEventListener('click', action);
+    return node;
+  }
+
+  function mount({ tools, scope, steps, prepare, onLayout }) {
+    const panel = element('aside', 'icw-panel');
+    panel.id = 'icw-panel';
+    panel.hidden = true;
+    panel.setAttribute('aria-label', '流程导览');
+    let index = -1, pending, highlighted, composingTarget;
+
+    const toggle = button('流程导览', () => {
+      if (index >= 0) stop(true);
+      else {
+        select(0);
+        (next.disabled ? exit : next).focus({ preventScroll: true });
+      }
+    }, 'icw-button icw-toggle');
+    toggle.hidden = true;
+    toggle.setAttribute('aria-controls', panel.id);
+    toggle.setAttribute('aria-expanded', 'false');
+    tools.append(toggle);
+
+    const copy = element('div', 'icw-copy');
+    copy.setAttribute('role', 'status');
+    copy.setAttribute('aria-atomic', 'true');
+    const heading = element('div', 'icw-heading');
+    const progress = element('span', 'icw-progress');
+    const title = document.createElement('strong');
+    const point = document.createElement('p');
+    heading.append(progress, title);
+    copy.append(heading, point);
+
+    const actions = element('div', 'icw-actions');
+    const previous = button('上一步', () => select(index - 1));
+    const next = button('下一步', () => select(index + 1));
+    const exit = button('退出', () => stop(true));
+    actions.append(previous, next, exit);
+    panel.append(copy, actions);
+    scope.append(panel);
+
+    function highlight(node) {
+      if (node === highlighted) return;
+      highlighted?.removeAttribute('data-icw-target');
+      highlighted = node;
+      highlighted?.setAttribute('data-icw-target', '');
+    }
+
+    function refresh() {
+      if (index < 0 || pending) return;
+      const step = steps[index];
+      const selector = `[data-screen-id="${CSS.escape(step.screen)}"] [data-proto-el="${CSS.escape(step.target)}"]`;
+      const target = [...scope.querySelectorAll(selector)].find(node =>
+        !node.closest('[hidden], [inert], [aria-hidden="true"]') &&
+        node.getClientRects().length && getComputedStyle(node).visibility === 'visible');
+      highlight(target);
+    }
+
+    async function select(stepIndex) {
+      if (toggle.hidden || stepIndex < 0 || stepIndex >= steps.length) return;
+      pending?.abort();
+      const request = pending = new AbortController();
+      index = stepIndex;
+      const step = steps[index];
+      highlight(null);
+      progress.textContent = `${index + 1} / ${steps.length}`;
+      title.textContent = step.title;
+      point.textContent = step.point;
+      previous.disabled = index === 0;
+      next.disabled = index === steps.length - 1;
+      toggle.setAttribute('aria-expanded', 'true');
+      panel.hidden = false;
+      onLayout?.();
+      try {
+        await prepare(step, { signal: request.signal });
+        if (request.signal.aborted) return;
+        pending = null;
+        refresh();
+      } catch {
+        if (request.signal.aborted) return;
+        pending = null;
+        point.textContent = '暂时无法打开这一步。';
+        onLayout?.();
+      }
+    }
+
+    function stop(restoreFocus = false) {
+      if (index < 0) return;
+      index = -1;
+      pending?.abort();
+      pending = null;
+      highlight(null);
+      panel.hidden = true;
+      toggle.setAttribute('aria-expanded', 'false');
+      onLayout?.();
+      if (restoreFocus) toggle.focus({ preventScroll: true });
+    }
+
+    function setView(view) {
+      toggle.hidden = view !== 'play' || !steps.length;
+      if (toggle.hidden) stop();
+    }
+
+    document.addEventListener('prototype:review-activate', () => stop());
+    document.addEventListener('compositionstart', event => { composingTarget = event.target; }, true);
+    document.addEventListener('compositionend', () => { composingTarget = null; }, true);
+    document.addEventListener('keydown', event => {
+      if (index < 0 || event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
+          event.target === composingTarget || event.target.closest?.(typing) ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return;
+      if (!['ArrowLeft', 'ArrowRight', 'Escape'].includes(event.key)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.key === 'Escape') stop(true);
+      else select(index + (event.key === 'ArrowRight' ? 1 : -1));
+    }, true);
+
+    return { setView, refresh };
+  }
+
+  return { mount };
+})();
 
 const iconPaths = {
   book: '<path d="M12 7v14M3 18V4c4 0 6 .5 9 3 3-2.5 5-3 9-3v14c-4 0-6 .5-9 3-3-2.5-5-3-9-3Z"/>',
@@ -7986,6 +8395,11 @@ const editable = (screen, key) => `data-editable="${screenNames[screen]} > ${key
 const action = (name, value = '') => `data-action="${name}" data-value="${value}"`;
 const img = (story, classes = '') => `<img class="${classes}" src="${photos[story.id]}" alt="${story.alt}" draggable="false">`;
 
+function openArticle(screen, id) {
+  session().history = [id, ...session().history.filter(storyId => storyId !== id)];
+  state.sheet = { screen, kind: 'article', id };
+}
+
 function status() {
   return `<div class="status" aria-hidden="true"><span>9:41</span><div class="status-icons">${icon('bars')}${icon('wifi')}${icon('battery')}</div></div>`;
 }
@@ -8167,6 +8581,8 @@ function sheet(screen) {
 let review;
 let specs;
 let flowLayer;
+let canvasNav;
+let walkthrough;
 const flowEndpoints = new ResizeObserver(() => flowLayer?.refresh());
 
 function refreshFlowEndpoints() {
@@ -8196,6 +8612,7 @@ function render({ reset, focus } = {}) {
   }
   review?.refresh();
   specs?.refresh();
+  walkthrough?.refresh();
   refreshFlowEndpoints();
   if (focus && state.sheet) {
     const screen = screens[state.sheet.screen];
@@ -8215,13 +8632,19 @@ PrototypeStyleOverview.mount({
   controls: document.querySelector('#style-control-samples').content.cloneNode(true)
 });
 render();
-const canvas = createCanvas({ onScenario(scenario) {
-  state.scenario = scenario;
-  state.sheet = null;
-  state.channel = '推荐';
-  if (scenario === 'empty') state.empty = emptySession();
-  render({ reset: 'feed' });
-} });
+const canvas = createCanvas({
+  onScenario(scenario) {
+    state.scenario = scenario;
+    state.sheet = null;
+    state.channel = '推荐';
+    if (scenario === 'empty') state.empty = emptySession();
+    render({ reset: 'feed' });
+  },
+  onVisibility(view, screen) {
+    canvasNav?.refresh(view, screen);
+    walkthrough?.setView(view);
+  }
+});
 // Magpie's viewer overlays a toolbar at the bottom right of the iframe.
 if (window.parent !== window && typeof window.claude?.use === 'function') {
   document.documentElement.style.setProperty('--review-panel-bottom', 'calc(68px + env(safe-area-inset-bottom, 0px))');
@@ -8265,6 +8688,22 @@ async function locateSpec(id, targetId) {
   await locate(id, targetId, true);
 }
 
+const stage = document.querySelector('#canvas-stage');
+canvasNav = PrototypeCanvasNav.mount({
+  stage,
+  container: document.querySelector('[data-canvas-nav]'),
+  groups: [
+    { title: '内容浏览', pages: [
+      { screen: 'feed', title: '首页', frame: stage.querySelector('[data-screen-slot="feed"]') }
+    ] },
+    { title: '个人空间', pages: [
+      { screen: 'profile', title: '我的', frame: stage.querySelector('[data-screen-slot="profile"]') }
+    ] }
+  ],
+  locate: id => canvas.locate(id, { fitScreen: true }),
+  locateGroup: bounds => canvas.fitToBounds(bounds, 1)
+});
+
 review = PrototypeReview.mount({ locate });
 specs = PrototypeSpecs.mount({
   locate: locateSpec,
@@ -8304,7 +8743,7 @@ specs = PrototypeSpecs.mount({
   ]
 });
 flowLayer = PrototypeFlows.mount({
-  stage: document.querySelector('#canvas-stage'),
+  stage,
   svg: document.querySelector('#flow-svg'),
   flows: [
     { id: 'open-profile', label: '点击「我的」',
@@ -8316,10 +8755,41 @@ flowLayer = PrototypeFlows.mount({
   ],
   locate: ({ bounds }) => canvas.fitToBounds(bounds)
 });
+walkthrough = PrototypeWalkthrough.mount({
+  tools: document.querySelector('[data-walkthrough-tools]'),
+  scope: document.querySelector('.canvas-shell'),
+  steps: [
+    { screen: 'feed', scenario: 'normal', target: 'channel-0', title: '浏览频道与推荐',
+      point: '切换频道查看推荐，再从封面进入阅读。' },
+    { screen: 'feed', scenario: 'normal', article: 'walk', target: 'save-reader-walk', title: '阅读并收藏',
+      point: '用书签收藏文章，也可切换对「街巷观察」的关注。' },
+    { screen: 'profile', scenario: 'normal', profileTab: 'saved', target: 'tab-following', title: '核对收藏与关注',
+      point: '检查新收藏的文章，再切到「我的关注」核对来源。' },
+    { screen: 'profile', scenario: 'error', target: 'error-retry', title: '演示失败重试',
+      point: '点「重新加载」，检查原有收藏与关注是否恢复。' },
+    { screen: 'feed', scenario: 'normal', target: 'featured-open', title: '回到首页',
+      point: '回到推荐流，检查封面旁的书签并继续浏览。' }
+  ],
+  prepare({ screen, scenario, target, article, profileTab }) {
+    PrototypePreviewHints.clear();
+    canvas.setScenario(scenario);
+    state.sheet = null;
+    if (screen === 'feed') state.channel = '推荐';
+    if (article) openArticle(screen, article);
+    if (profileTab) state.profileTab = profileTab;
+    render({ reset: screen });
+    return locate(screen, target);
+  },
+  onLayout: canvas.layoutReview
+});
+canvasNav.refresh(canvas.view, canvas.screen);
+walkthrough.setView(canvas.view);
+canvas.layoutReview();
 refreshFlowEndpoints();
 canvas.onLayout = () => {
   review.refresh();
   specs.refresh();
+  walkthrough.refresh();
   flowLayer.refresh();
 };
 
@@ -8361,8 +8831,7 @@ for (const [screen, root] of Object.entries(screens)) {
       (root.querySelector(`[data-proto-el="${CSS.escape(control.dataset.protoEl)}"]`)
         || root.querySelector('[data-proto-el="tab-following"]'))?.focus({ preventScroll: true });
     } else if (command === 'open') {
-      session().history = [value, ...session().history.filter(id => id !== value)];
-      state.sheet = { screen, kind: 'article', id: value };
+      openArticle(screen, value);
       render({ focus: true });
     } else if (command === 'search' || command === 'edit-account') {
       state.sheet = { screen, kind: command === 'search' ? 'search' : 'account' };
@@ -8389,6 +8858,7 @@ for (const [screen, root] of Object.entries(screens)) {
     root.querySelector('[data-results]').innerHTML = searchResults(state.sheet.query);
     review.refresh();
     specs.refresh();
+    walkthrough.refresh();
   });
   root.addEventListener('submit', event => {
     if (!event.target.hasAttribute('data-account-form')) return;
@@ -8406,7 +8876,7 @@ for (const [screen, root] of Object.entries(screens)) {
   });
 }
 document.addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || !state.sheet) return;
+  if (event.key !== 'Escape' || !state.sheet || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
   state.sheet = null;
   render();
 });

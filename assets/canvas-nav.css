@@ -1,0 +1,64 @@
+.icn-section {
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--canvas-nav-accent, #575c9b) 32%, transparent);
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--canvas-nav-accent, #575c9b) 6%, transparent);
+  color: var(--canvas-nav-muted, #545973);
+  font: 700 14px/1.4 system-ui, sans-serif;
+}
+.icn-section > span {
+  position: absolute;
+  inset: 8px 14px auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.icn-directory {
+  position: fixed;
+  z-index: 10;
+  inset: var(--canvas-nav-top, var(--review-panel-top, 64px)) auto var(--review-panel-bottom, 12px) 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: min(180px, calc(100vw - 24px));
+  pointer-events: none;
+  color: var(--canvas-nav-ink, #282b32);
+  font: 13px/1.4 system-ui, sans-serif;
+}
+.icn-directory button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: start;
+}
+.icn-directory .icn-toggle, .icn-panel {
+  pointer-events: auto;
+  border: 1px solid var(--canvas-nav-border, #d9dce4);
+  border-radius: 9px;
+  background: var(--canvas-nav-surface, #fff);
+  box-shadow: 0 4px 14px #0002;
+}
+.icn-directory .icn-toggle { flex: none; padding: 6px 10px; font-weight: 650; }
+.icn-panel {
+  width: 100%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px 6px;
+}
+.icn-panel[hidden], .icn-panel [hidden], .icn-section[hidden] { display: none; }
+.icn-panel section + section { border-top: 1px solid var(--canvas-nav-border, #d9dce4); margin-top: 4px; padding-top: 4px; }
+.icn-panel h3 { margin: 0; color: var(--canvas-nav-muted, #545973); font-size: 12px; }
+.icn-panel h3 > span { display: block; padding: 5px 8px; }
+.icn-panel :is(.icn-group, .icn-page) { width: 100%; padding: 6px 8px; border-radius: 6px; overflow-wrap: anywhere; }
+.icn-panel .icn-group { font-weight: 700; }
+.icn-panel .icn-page { padding-inline-start: 15px; }
+.icn-panel button:hover, .icn-panel [aria-current="page"], .icn-directory .icn-toggle[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--canvas-nav-accent, #575c9b) 15%, var(--canvas-nav-surface, #fff));
+}
+.icn-directory button:focus-visible { outline: 2px solid var(--canvas-nav-accent, #575c9b); outline-offset: -2px; }

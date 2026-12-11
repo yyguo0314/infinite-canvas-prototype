@@ -1,6 +1,6 @@
 ---
 name: infinite-canvas-prototype
-description: Build or iterate on single-file interactive HTML product prototypes with a pan-and-zoom canvas, clickable flows, visual overviews, scenario switching, requirements tied to screen elements, in-place copy editing, and persistent review notes.
+description: Build or iterate on single-file interactive HTML product prototypes with a grouped canvas, page directory, clickable flows, visual overviews, guided Play demos, scenarios, requirements, copy editing, and persistent review notes.
 ---
 
 # Infinite Canvas Interactive Prototype Skill（无限画布交互原型技能）
@@ -17,13 +17,15 @@ Include these six layers in a single `.html` file. Inline styles, scripts, and a
    - Dot-grid background (`radial-gradient`), smooth mouse-drag panning on empty space, cursor-centered wheel zooming (`35%`–`150%`), and bottom-left zoom controls (`-` / `%` / `+` / `适配全览 Fit`).
    - Lay out all core screens side-by-side (`x` spaced ~100px apart) on a transformable `#canvas-stage`.
    - Place a compact, collapsible **视觉概览** card to the left of the screens. Include it in Fit and hide it in Play.
+   - Group related screens in labeled canvas sections. A collapsed **目录** opens the page list in either view and uses the host camera or Play screen switcher to navigate.
    - Keep overview arrows in the space between cards, with separate tracks for reciprocal navigation. A click on the line or trigger label brings the actual navigation control and destination element into view and highlights them together. Highlight the corresponding line when the user triggers navigation from the screen.
 
 2. **Real Interactive Screens + Play Mode（真实交互 + 单屏预览）**
    - Every screen is real interactive HTML/JS backed by a shared in-memory `state` object (not static mockups).
    - Forms, tabs, filters, checkboxes, creation drawers, and cross-screen selections MUST actually mutate `state` and re-render in sync across screens.
-   - Include a top toolbar mode toggle: **无限画布 (Canvas)** vs. **交互预览 (Play)** (centered single-screen walkthrough with quick screen switcher pills).
+   - Include a top toolbar toggle between **无限画布 (Canvas)** and **交互预览 (Play)**. Center the active screen in Play and include a quick screen switcher.
    - In Play, the fallthrough path of a click on static content briefly outlines visible, wired controls in the current screen or open dialog. Inline [preview-hints.css](assets/preview-hints.css) and [preview-hints.js](assets/preview-hints.js), then call `PrototypePreviewHints.show(surface, selector)` with a selector for the prototype's working controls. Let real actions and review modes handle their own clicks.
+   - Offer **流程导览** in Play for a short review path with steps that prepare the real screens and scenarios. Start with the guide closed so the prototype is immediately interactive.
 
 3. **Scenario State Switcher（多场景状态切换）**
    - Include a top toolbar segmented control with **正常态 (Normal)** | **空态 (Empty)** | **加载态 (Loading)** | **错误态 (Error)**.
@@ -91,6 +93,18 @@ const flowLayer = PrototypeFlows.mount({
 
 - Inline [style-overview.css](assets/style-overview.css) and [style-overview.js](assets/style-overview.js). Reserve a container to the left of the first screen in the stage, outside screen and connector geometry. Hide it using the host's Play view selector.
 - Call `PrototypeStyleOverview.mount({ container, colors, typography, controls })`. Pass 6–10 `[label, color]` pairs using product colors or CSS variables. Pass a DOM node or fragment for each set of typography and control samples. Use the product's real text and styles for a few type levels and 3–4 visual-only controls. The card shows semantic labels and swatches. Its summary toggles the card, and `open: false` starts it collapsed.
+
+### Wire Canvas Sections and the Directory（接入画布分组与页面目录）
+
+- Inline [canvas-nav.css](assets/canvas-nav.css) and [canvas-nav.js](assets/canvas-nav.js). Call `PrototypeCanvasNav.mount({ stage, container, groups, locate, locateGroup })`. Put `container` outside the pan surface. Each group has `title` and `pages`, and each page has `screen` (its `data-screen-id`), `title` and `frame` (the positioned screen wrapper directly inside the stage).
+- Call `refresh(view, screen)` after applying initial visibility, switching views or changing the active Play screen. The section frames sit behind the screens, allow pointer events through, and hide in Play. Include the visible stage children marked `data-canvas-fit` in Fit. Mark the visual overview the same way to cover its full extent.
+- Implement `locate(screen)` with smooth canvas focus or Play navigation. The optional `locateGroup(bounds)` focuses a whole section in Canvas. The bounds use untransformed stage coordinates. The directory closes on selection, outside click or Escape and clears a floating host footer using `--review-panel-bottom`.
+
+### Wire the Play Walkthrough（接入 Play 流程导览）
+
+- Inline [walkthrough.css](assets/walkthrough.css) and [walkthrough.js](assets/walkthrough.js). Call `PrototypeWalkthrough.mount({ tools, scope, steps, prepare, onLayout })` with a compact trigger slot and a scope containing the screens. Each step has `screen`, `target` (its `data-proto-el`), `title` and a one-sentence `point`. Add scenario or fixture fields as needed by the host.
+- In `prepare(step, { signal })`, apply the step's scenario and transient UI state through the host, then switch screens and bring the target into view. Resolve once the DOM is ready. Use the abort signal for delayed work. Keep real product controls operative during the demonstration.
+- Call `setView(view)` when the view is initialized or changes and `refresh()` after screen or scenario renders. Fit Play above the guide in `onLayout` so the target remains visible. The guide uses `--review-panel-bottom`, clears its highlight on exit, and closes when review modes activate. Arrow keys move between steps and Escape closes the guide while focus is outside text entry and IME composition.
 
 ### Wire the Review Components into the HTML（接入批注与直接编辑）
 

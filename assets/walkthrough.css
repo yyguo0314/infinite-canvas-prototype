@@ -1,0 +1,56 @@
+.icw-button {
+  appearance: none;
+  border: 1px solid var(--walkthrough-border, #d9dce4);
+  border-radius: 7px;
+  background: var(--walkthrough-surface, #fff);
+  color: var(--walkthrough-ink, #262633);
+  padding: 5px 8px;
+  font: 650 12px/1.4 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.icw-button:hover:not(:disabled), .icw-toggle[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--walkthrough-accent, #7954bb) 18%, var(--walkthrough-surface, #fff));
+}
+.icw-button:disabled { opacity: .46; cursor: default; }
+.icw-button:focus-visible { outline: 2px solid var(--walkthrough-accent, #7954bb); outline-offset: 2px; }
+.icw-panel[hidden], .icw-toggle[hidden],
+:is([data-icr-mode="edit"], [data-icr-mode="note"], [data-ics-active]) .icw-toggle,
+body:has([data-review-drawer][aria-expanded="true"]) .icw-toggle { display: none; }
+.icw-panel {
+  position: fixed;
+  z-index: 9;
+  left: 50%;
+  bottom: var(--review-panel-bottom, 12px);
+  transform: translateX(-50%);
+  width: min(510px, calc(100vw - 24px));
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--walkthrough-border, #d9dce4);
+  border-radius: 11px;
+  background: var(--walkthrough-surface, #fff);
+  color: var(--walkthrough-ink, #262633);
+  box-shadow: 0 6px 20px #0003;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+.icw-heading { display: flex; align-items: baseline; gap: 8px; }
+.icw-heading strong { overflow-wrap: anywhere; }
+.icw-progress {
+  flex: none;
+  color: var(--walkthrough-progress, #674ba3);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.icw-copy p { margin: 3px 0 0; color: var(--walkthrough-muted, #5a596a); overflow-wrap: anywhere; }
+.icw-actions { display: flex; gap: 5px; }
+[data-icw-target] { box-shadow: inset 0 0 0 4px var(--walkthrough-accent, #7954bb); }
+
+@media (max-width: 520px) {
+  .icw-panel { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+  .icw-actions { justify-content: flex-end; }
+}
