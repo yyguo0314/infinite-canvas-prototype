@@ -1,0 +1,455 @@
+// Inline this file once, after the prototype's markup.
+window.PrototypeReview = (() => {
+  const el = (tag, text, cls) => {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
+
+  function button(label, action, cls = '') {
+    const node = el('button', label, 'icr-button ' + cls);
+    node.type = 'button';
+    node.addEventListener('click', action);
+    return node;
+  }
+
+  function mount({ locate } = {}) {
+    const tools = document.querySelector('[data-review-tools]');
+    const project = document.documentElement.dataset.prototypeId;
+    if (!project || !tools) throw new Error('Review requires data-prototype-id and data-review-tools');
+    const prefix = 'prototype-review/v1/' + encodeURIComponent(project) + '/';
+    const events = new Map();
+    const labels = { create: '新增', revise: '修改描述', resolve: '解决', reopen: '重开', remove: '删除', edit: '直接编辑' };
+    let notes, edits, timeline;
+    let mode = '', view = 'notes', active = null, hovered = null, frame = 0;
+    let storageIssue = '', noticeTimer;
+
+    function surface(tag, cls) {
+      const node = el(tag, undefined, 'icr-ui ' + cls);
+      node.hidden = true;
+      document.body.append(node);
+      return node;
+    }
+    const panel = surface('aside', 'icr-panel');
+    panel.setAttribute('aria-label', '批注面板');
+    const pop = surface('section', 'icr-pop');
+    const tip = surface('div', 'icr-tip');
+    const notice = surface('div', 'icr-notice');
+    notice.setAttribute('role', 'status');
+
+    function message(text = '') {
+      clearTimeout(noticeTimer);
+      notice.textContent = text || storageIssue;
+      notice.hidden = !notice.textContent;
+      if (text) noticeTimer = setTimeout(() => message(), 2800);
+    }
+
+    function readEvent(key, raw) {
+      try {
+        const event = JSON.parse(raw);
+        const hasStrings = (...fields) => fields.every(field => typeof event[field] === 'string');
+        if (key !== prefix + event.id || !Object.hasOwn(labels, event.kind) ||
+            typeof event.time !== 'number' || !Number.isFinite(new Date(event.time).getTime())) throw Error();
+        if (event.kind === 'create') {
+          if (!hasStrings('screen', 'target', 'selector', 'text') || ![event.x, event.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) throw Error();
+        } else if (event.kind === 'edit') {
+          if (!hasStrings('screen', 'target') || !Array.isArray(event.changes) || !event.changes.every(c =>
+            c && ['text', 'color'].includes(c.type) && typeof c.before === 'string' && typeof c.after === 'string')) throw Error();
+        } else if (!hasStrings('note') || (event.kind === 'revise' && !hasStrings('text'))) {
+          throw Error();
+        }
+        events.set(event.id, event);
+      } catch {
+        storageIssue = '部分历史记录无法读取，已保留原始数据。';
+        message();
+      }
+    }
+
+    // One immutable key per action lets independent tabs append without replacing each other's history.
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith(prefix)) readEvent(key, localStorage.getItem(key));
+      }
+    } catch {
+      storageIssue = '本机存储不可用，关闭前请复制历史。';
+      message();
+    }
+
+    function append(kind, data) {
+      const id = Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8, '0')).join('');
+      const time = Math.max(Date.now(), (timeline.at(-1)?.time || 0) + 1);
+      const event = { ...data, kind, time, id };
+      events.set(id, event);
+      try {
+        localStorage.setItem(prefix + id, JSON.stringify(event));
+      } catch {
+        storageIssue = '部分记录仅保留在本页，关闭前请复制历史。';
+        message();
+      }
+      refresh();
+    }
+
+    function projectEvents() {
+      timeline = [...events.values()].sort((a, b) => a.time - b.time || a.id.localeCompare(b.id));
+      notes = new Map();
+      edits = new Map();
+      for (const event of timeline) {
+        if (event.kind === 'edit') {
+          const key = JSON.stringify([event.screen, event.target]);
+          const patch = edits.get(key) || {};
+          for (const change of event.changes) {
+            const match = patch[change.type] || { values: new Set() };
+            match.values.add(change.before);
+            match.values.add(change.after);
+            match.after = change.after;
+            patch[change.type] = match;
+          }
+          edits.set(key, patch);
+        } else if (event.kind === 'create') {
+          notes.set(event.id, { ...event, number: notes.size + 1, status: 'open' });
+        } else {
+          const note = notes.get(event.note);
+          if (!note || note.status === 'deleted') continue;
+          if (event.kind === 'revise') note.text = event.text;
+          if (event.kind === 'resolve') note.status = 'resolved';
+          if (event.kind === 'reopen') note.status = 'open';
+          if (event.kind === 'remove') note.status = 'deleted';
+        }
+      }
+    }
+
+    const screenOf = node => node?.closest('[data-screen-id]');
+    function targets(screen, attribute, value) {
+      const screenSelector = '[data-screen-id="' + CSS.escape(screen) + '"]';
+      return document.querySelectorAll(screenSelector + ' [' + attribute + '="' + CSS.escape(value) + '"]');
+    }
+
+    function renderScreens() {
+      document.querySelectorAll('[data-screen-id] [data-editable]').forEach(node => {
+        if (node === active?.node) return;
+        const key = JSON.stringify([screenOf(node).dataset.screenId, node.dataset.editable]);
+        const patch = edits.get(key);
+        // An unrelated source revision can change the same label between prototype versions.
+        if (patch?.text?.values.has(node.textContent) && node.textContent !== patch.text.after) {
+          node.textContent = patch.text.after;
+        }
+        if (patch?.color?.values.has(node.style.color)) node.style.color = patch.color.after;
+      });
+      document.querySelectorAll('.icr-pin').forEach(pin => pin.remove());
+      for (const note of notes.values()) {
+        if (note.status !== 'open') continue;
+        for (const target of targets(note.screen, 'data-proto-el', note.target)) {
+          const screen = screenOf(target);
+          const bounds = screen.getBoundingClientRect(), rect = target.getBoundingClientRect();
+          if (!bounds.width || !bounds.height || !rect.width || !rect.height) continue;
+          const pin = button(String(note.number), e => {
+            e.stopPropagation();
+            compose(target, note);
+          });
+          pin.addEventListener('pointerdown', e => e.stopPropagation());
+          pin.addEventListener('mousedown', e => e.stopPropagation());
+          pin.className = 'icr-pin';
+          pin.setAttribute('aria-label', '编辑批注 ' + note.number);
+          pin.dataset.note = note.id;
+          // Convert viewport pixels back into the card's (possibly scaled) padding box.
+          pin.style.left = (rect.left + rect.width * note.x - bounds.left) * screen.offsetWidth / bounds.width - screen.clientLeft + screen.scrollLeft + 'px';
+          pin.style.top = (rect.top + rect.height * note.y - bounds.top) * screen.offsetHeight / bounds.height - screen.clientTop + screen.scrollTop + 'px';
+          screen.append(pin);
+        }
+      }
+    }
+
+    function historyLine(event) {
+      const note = notes.get(event.note || event.id);
+      const title = note ? '#' + note.number + ' · ' + note.selector : event.target;
+      const detail = event.kind === 'edit'
+        ? event.changes.map(c => (c.type === 'text' ? '文案' : '颜色') + '：' + (c.before || '默认') + ' → ' + c.after).join('\n')
+        : event.text;
+      return labels[event.kind] + ' · ' + title + (detail ? '\n' + detail : '');
+    }
+
+    function exportText(history) {
+      if (history) return ['## 批注与编辑历史', ...timeline.map(e => new Date(e.time).toISOString() + ' ' + historyLine(e))].join('\n\n');
+      const lines = ['## UI Prototype Annotations (For AI Coding Agent)', 'File: ' + location.pathname.split('/').at(-1)];
+      for (const n of notes.values()) {
+        if (n.status === 'open') lines.push('### #' + n.number + ' · ' + n.screen, '- Selector: ' + n.selector + '\n- Element: ' + n.target + '\n- Feedback: ' + n.text);
+      }
+      const direct = timeline.filter(e => e.kind === 'edit');
+      if (direct.length) lines.push('### Direct Edit Log (Sync to Source)', ...direct.map(e => e.screen + ' · ' + historyLine(e)));
+      return lines.join('\n\n');
+    }
+
+    let preview = false;
+    function renderPanel() {
+      drawerButton.textContent = '批注记录 ' + [...notes.values()].filter(n => n.status === 'open').length;
+      drawerButton.setAttribute('aria-expanded', String(!panel.hidden));
+      if (panel.hidden) return;
+      const history = view === 'history';
+      const header = el('header');
+      header.append(el('strong', '批注记录'), button('关闭', toggleDrawer));
+      const tabs = el('div', undefined, 'icr-actions');
+      for (const [name, label] of [['notes', '批注'], ['history', '历史']]) {
+        const tab = button(label, () => { view = name; preview = false; renderPanel(); });
+        tab.setAttribute('aria-pressed', String(view === name));
+        tabs.append(tab);
+      }
+      const list = el('section');
+      if (history) {
+        for (const event of [...timeline].reverse()) {
+          const row = el('article');
+          row.append(el('small', new Date(event.time).toLocaleString()), el('p', historyLine(event)));
+          list.append(row);
+        }
+      } else {
+        for (const n of notes.values()) {
+          if (n.status === 'deleted') continue;
+          const row = el('article'), actions = el('div', undefined, 'icr-actions');
+          const modify = button('修改', () => compose(modify, n));
+          actions.append(button('定位', () => locateNote(n)), modify,
+            button(n.status === 'open' ? '解决' : '重开', () => append(n.status === 'open' ? 'resolve' : 'reopen', { note: n.id })),
+            button('删除', () => append('remove', { note: n.id })));
+          row.append(el('strong', '#' + n.number + (n.status === 'open' ? '' : ' · 已解决')), el('small', n.selector), el('p', n.text), actions);
+          list.append(row);
+        }
+      }
+      if (!list.childElementCount) list.append(el('p', history ? '暂无历史' : '暂无批注'));
+      const actions = el('div', undefined, 'icr-actions');
+      const output = el('textarea');
+      output.readOnly = true;
+      output.setAttribute('aria-label', '导出文本');
+      if (preview) output.value = exportText(history);
+      actions.append(button('查看导出格式', () => { preview = !preview; renderPanel(); }), button(history ? '复制历史' : '复制给 AI', async () => {
+        const text = exportText(history);
+        try { await navigator.clipboard.writeText(text); message('已复制'); }
+        catch { preview = true; renderPanel(); panel.querySelector('textarea').select(); message('已选中文本，可手动复制'); }
+      }));
+      panel.replaceChildren(header, tabs, list, actions);
+      if (preview) panel.append(output);
+    }
+
+    async function locateNote(note) {
+      if (locate) await locate(note.screen, note.target);
+      renderScreens();
+      const target = [...targets(note.screen, 'data-proto-el', note.target)].find(n => n.getBoundingClientRect().width);
+      if (!target) return message('当前场景找不到该元素，记录已保留');
+      if (!locate) target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
+      const pin = screenOf(target).querySelector('[data-note="' + CSS.escape(note.id) + '"]');
+      (pin || target).animate([{ outline: '4px solid #4f46e5' }, { outline: '0 solid transparent' }], 900);
+    }
+
+    function refresh() {
+      if (active?.kind === 'edit' && !active.node.isConnected) finish(true);
+      projectEvents();
+      renderScreens();
+      renderPanel();
+    }
+
+    function toggleDrawer() {
+      finish(true);
+      panel.hidden = !panel.hidden;
+      renderPanel();
+    }
+
+    function position() {
+      if (!active) return;
+      const anchor = active.anchor.isConnected ? active.anchor : panel;
+      const rect = anchor.getBoundingClientRect();
+      const left = Math.max(8, Math.min(rect.left, innerWidth - pop.offsetWidth - 8));
+      const below = rect.bottom + 6;
+      const preferred = below + pop.offsetHeight <= innerHeight - 8 ? below : rect.top - pop.offsetHeight - 6;
+      const top = Math.max(8, Math.min(preferred, innerHeight - pop.offsetHeight - 8));
+      pop.style.left = left + 'px';
+      pop.style.top = top + 'px';
+      frame = requestAnimationFrame(position);
+    }
+
+    function show(session, ...children) {
+      clearHover();
+      active = session;
+      pop.replaceChildren(...children);
+      pop.hidden = false;
+      position();
+    }
+
+    // Finish the current edit before switching targets. Escape always discards the draft.
+    function finish(save) {
+      if (!active) return;
+      const draft = active;
+      active = null;
+      cancelAnimationFrame(frame);
+      pop.hidden = true;
+      if (draft.kind === 'note') {
+        const text = draft.input.value.trim();
+        if (!save || !text || text === draft.note?.text) return;
+        if (draft.note) append('revise', { note: draft.note.id, text });
+        else append('create', { ...draft.location, text });
+        return;
+      }
+      const { node, before, screen, target } = draft;
+      const text = (node.children.length ? node.innerText : node.textContent).replace(/[\r\n]+/g, ' ');
+      node.removeAttribute('contenteditable');
+      node.blur();
+      const after = { text, color: node.style.color };
+      if (!save) {
+        node.textContent = before.text;
+        node.style.color = before.color;
+        return;
+      }
+      const changes = Object.keys(before).filter(key => before[key] !== after[key])
+        .map(type => ({ type, before: before[type], after: after[type] }));
+      if (node.children.length || node.textContent !== text) node.textContent = text;
+      if (changes.length) append('edit', { screen, target, changes });
+    }
+
+    function compose(anchor, note, point) {
+      finish(true);
+      const input = el('textarea');
+      input.setAttribute('aria-label', '批注描述');
+      input.placeholder = '描述需要修改的地方';
+      input.value = note?.text || '';
+      const save = button('保存', () => finish(true), 'icr-primary');
+      const actions = el('div', undefined, 'icr-actions');
+      save.disabled = !input.value.trim();
+      input.oninput = () => { save.disabled = !input.value.trim(); };
+      actions.append(save, button('取消', () => finish(false)));
+      const location = note ? null : { screen: screenOf(anchor).dataset.screenId, target: anchor.dataset.protoEl, selector: anchor.dataset.selector, ...point };
+      show({ kind: 'note', input, note, location, anchor }, el('strong', note ? '修改批注 #' + note.number : '添加批注'), input, actions);
+      input.focus({ preventScroll: true });
+    }
+
+    function startEdit(node) {
+      if (active?.node === node) return;
+      finish(true);
+      const before = { text: node.textContent, color: node.style.color };
+      const actions = el('div', undefined, 'icr-actions');
+      for (const [name, color] of [['炭黑', '#111827'], ['灰色', '#6b7280'], ['深蓝', '#1e40af'], ['墨绿', '#166534']]) {
+        const swatch = button('', () => { node.style.color = color; node.focus({ preventScroll: true }); }, 'icr-swatch');
+        swatch.style.backgroundColor = color;
+        swatch.setAttribute('aria-label', name);
+        swatch.addEventListener('mousedown', e => e.preventDefault());
+        actions.append(swatch);
+      }
+      actions.append(button('保存', () => finish(true), 'icr-primary'), button('取消', () => finish(false)));
+      node.setAttribute('contenteditable', 'plaintext-only');
+      show({ kind: 'edit', node, anchor: node, before, screen: screenOf(node).dataset.screenId, target: node.dataset.editable }, actions);
+      node.focus({ preventScroll: true });
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+
+    function clearHover() {
+      hovered?.removeAttribute('data-icr-hover');
+      hovered = null;
+      tip.hidden = true;
+    }
+
+    function setMode(next) {
+      finish(true);
+      clearHover();
+      mode = mode === next ? '' : next;
+      document.documentElement.dataset.icrMode = mode;
+      editButton.setAttribute('aria-pressed', String(mode === 'edit'));
+      noteButton.setAttribute('aria-pressed', String(mode === 'note'));
+    }
+    const editButton = button('编辑', () => setMode('edit'));
+    const noteButton = button('批注', () => setMode('note'));
+    const drawerButton = button('批注记录', toggleDrawer);
+    editButton.title = '直接编辑 (E)';
+    noteButton.title = '添加批注 (A)';
+    for (const toggle of [editButton, noteButton]) toggle.setAttribute('aria-pressed', 'false');
+    tools.append(editButton, noteButton, drawerButton);
+
+    const chrome = '[data-review-tools], .icr-ui, .icr-pin';
+    function pick(node) {
+      if (!mode || node.closest(chrome) || !screenOf(node)) return null;
+      if (mode === 'note') return node.closest('[data-proto-el][data-selector]');
+      const editable = node.closest('[data-editable]');
+      if (editable) return editable;
+      const labels = node.closest('button, a, [role="button"]')?.querySelectorAll('[data-editable]');
+      return labels?.length === 1 ? labels[0] : null;
+    }
+    document.addEventListener('pointermove', e => {
+      if (mode !== 'note' || active) return;
+      const target = pick(e.target);
+      if (target !== hovered) {
+        clearHover();
+        if (target) {
+          hovered = target;
+          target.setAttribute('data-icr-hover', '');
+          tip.textContent = target.dataset.selector;
+          tip.hidden = false;
+        }
+      }
+      if (target) {
+        tip.style.left = Math.max(0, Math.min(e.clientX + 12, innerWidth - tip.offsetWidth)) + 'px';
+        tip.style.top = Math.max(0, Math.min(e.clientY + 14, innerHeight - tip.offsetHeight)) + 'px';
+      }
+    });
+
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick']) {
+      document.addEventListener(type, e => {
+        if (e.target.closest(chrome)) return;
+        const target = pick(e.target);
+        if (type === 'pointerdown' && active && active.node !== target) finish(true);
+        if (!target && !(mode && screenOf(e.target))) return;
+        e.stopImmediatePropagation();
+        if (type !== 'click' && type !== 'dblclick') return;
+        if (type === 'dblclick' && target && target === active?.node) return;
+        e.preventDefault();
+        if (!target || type !== 'click') return;
+        if (mode === 'edit') startEdit(target);
+        else {
+          const rect = target.getBoundingClientRect();
+          const fraction = (p, origin, size) => e.detail ? Math.max(0, Math.min(1, (p - origin) / size)) : 0.5;
+          compose(target, null, { x: fraction(e.clientX, rect.left, rect.width), y: fraction(e.clientY, rect.top, rect.height) });
+        }
+      }, true);
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (active) {
+        if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey || e.target === active.node))) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          finish(e.key !== 'Escape');
+        } else if (e.target === active.node) {
+          // Keep typing, cursor navigation and native undo inside the edited label.
+          e.stopImmediatePropagation();
+        }
+        return;
+      }
+      if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || e.target.closest('input, textarea, select, [contenteditable], [role="textbox"]')) return;
+      const key = e.key.toLowerCase();
+      if (key === 'a' || key === 'e') {
+        e.preventDefault();
+        setMode(key === 'a' ? 'note' : 'edit');
+      }
+    }, true);
+
+    document.addEventListener('focusout', e => {
+      if (e.target === active?.node && e.relatedTarget && !e.relatedTarget.closest(chrome)) finish(true);
+    });
+
+    document.addEventListener('input', e => {
+      if (e.target === active?.node) e.stopImmediatePropagation();
+    }, true);
+
+    window.addEventListener('storage', e => {
+      if (e.key?.startsWith(prefix) && e.newValue) {
+        readEvent(e.key, e.newValue);
+        refresh();
+      }
+    });
+    window.addEventListener('resize', renderScreens);
+    window.addEventListener('pagehide', () => finish(true));
+    refresh();
+    return { refresh };
+  }
+
+  return { mount };
+})();

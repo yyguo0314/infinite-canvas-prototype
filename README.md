@@ -2,4 +2,4 @@
 
 # infinite-canvas-prototype
 
-Created in [T3 Code](https://t3.codes).
+生成单文件 HTML 产品原型的 skill。入口在 [SKILL.md](SKILL.md)，批注和直接编辑组件放在 [assets](assets/)。
