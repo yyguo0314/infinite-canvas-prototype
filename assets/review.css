@@ -10,6 +10,7 @@
   color: #202124;
 }
 [data-review-tools] { flex-wrap: nowrap; white-space: nowrap; }
+[data-review-tools] kbd { font: inherit; font-size: .9em; opacity: .8; }
 .icr-ui[hidden] { display: none !important; }
 .icr-button, .icr-pin {
   appearance: none;
@@ -58,13 +59,40 @@
 .icr-panel {
   top: var(--review-panel-top, 64px);
   right: 10px;
-  bottom: 12px;
+  bottom: var(--review-panel-bottom, 12px);
   width: min(360px, calc(100vw - 20px));
-  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.icr-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 8px;
+}
+.icr-panel-tabs { padding: 0 14px 8px; }
+.icr-panel-list {
+  flex: 1;
+  min-height: 0;
+  padding: 0 14px;
   overflow: auto;
 }
-.icr-panel header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.icr-panel-footer {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 10px 14px;
+  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+.icr-panel-footer .icr-button { padding: 6px 12px; font-size: 13px; font-weight: 600; }
+.icr-panel-footer .icr-export-toggle { color: inherit; border-color: transparent; background: transparent; }
+.icr-panel-footer .icr-export-toggle:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
 .icr-panel article { padding: 12px 0; border-bottom: 1px solid #e5e7eb; }
+.icr-panel article:last-child { border-bottom: 0; }
 .icr-panel article p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
 .icr-panel small { display: block; overflow-wrap: anywhere; color: #52525b; }
 .icr-pop {
@@ -88,8 +116,15 @@
   color: #202124;
   font: inherit;
 }
-.icr-panel textarea { width: 100%; min-height: 14em; }
-.icr-swatch { width: 22px; height: 22px; padding: 0; border-radius: 50%; }
+.icr-panel .icr-export-text {
+  flex: 1;
+  width: auto;
+  min-height: 0;
+  margin: 4px 14px 10px;
+  padding: 10px;
+  resize: none;
+  font: 12px/1.6 ui-monospace, monospace;
+}
 .icr-tip {
   pointer-events: none;
   padding: 2px 6px;

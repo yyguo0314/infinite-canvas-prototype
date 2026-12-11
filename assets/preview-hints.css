@@ -1,0 +1,11 @@
+[data-icp-hint] {
+  outline: 2px solid var(--preview-hint-accent, #4f46e5);
+  outline-offset: -2px;
+  animation: icp-preview-hint 160ms ease-out;
+}
+@keyframes icp-preview-hint {
+  from { outline-color: transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-icp-hint] { animation: none; }
+}

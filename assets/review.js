@@ -97,15 +97,14 @@ window.PrototypeReview = (() => {
       for (const event of timeline) {
         if (event.kind === 'edit') {
           const key = JSON.stringify([event.screen, event.target]);
-          const patch = edits.get(key) || {};
           for (const change of event.changes) {
-            const match = patch[change.type] || { values: new Set() };
-            match.values.add(change.before);
-            match.values.add(change.after);
-            match.after = change.after;
-            patch[change.type] = match;
+            if (change.type !== 'text') continue;
+            const patch = edits.get(key) || { values: new Set() };
+            patch.values.add(change.before);
+            patch.values.add(change.after);
+            patch.after = change.after;
+            edits.set(key, patch);
           }
-          edits.set(key, patch);
         } else if (event.kind === 'create') {
           notes.set(event.id, { ...event, number: notes.size + 1, status: 'open' });
         } else {
@@ -131,10 +130,9 @@ window.PrototypeReview = (() => {
         const key = JSON.stringify([screenOf(node).dataset.screenId, node.dataset.editable]);
         const patch = edits.get(key);
         // An unrelated source revision can change the same label between prototype versions.
-        if (patch?.text?.values.has(node.textContent) && node.textContent !== patch.text.after) {
-          node.textContent = patch.text.after;
+        if (patch?.values.has(node.textContent) && node.textContent !== patch.after) {
+          node.textContent = patch.after;
         }
-        if (patch?.color?.values.has(node.style.color)) node.style.color = patch.color.after;
       });
       document.querySelectorAll('.icr-pin').forEach(pin => pin.remove());
       for (const note of notes.values()) {
@@ -175,12 +173,18 @@ window.PrototypeReview = (() => {
       for (const n of notes.values()) {
         if (n.status === 'open') lines.push('### #' + n.number + ' · ' + n.screen, '- Selector: ' + n.selector + '\n- Element: ' + n.target + '\n- Feedback: ' + n.text);
       }
-      const direct = timeline.filter(e => e.kind === 'edit');
-      if (direct.length) lines.push('### Direct Edit Log (Sync to Source)', ...direct.map(e => e.screen + ' · ' + historyLine(e)));
+      const direct = [];
+      for (const event of timeline) {
+        if (event.kind !== 'edit') continue;
+        const changes = event.changes.filter(c => c.type === 'text');
+        if (changes.length) direct.push(event.screen + ' · ' + historyLine({ ...event, changes }));
+      }
+      if (direct.length) lines.push('### Direct Edit Log (Sync to Source)', ...direct);
       return lines.join('\n\n');
     }
 
     let preview = false;
+    const listScroll = { notes: 0, history: 0 };
     function renderPanel() {
       drawerButton.textContent = '批注记录 ' + [...notes.values()].filter(n => n.status === 'open').length;
       drawerButton.setAttribute('aria-expanded', String(!panel.hidden));
@@ -188,13 +192,16 @@ window.PrototypeReview = (() => {
       const history = view === 'history';
       const header = el('header');
       header.append(el('strong', '批注记录'), button('关闭', toggleDrawer));
-      const tabs = el('div', undefined, 'icr-actions');
+      const previousList = panel.querySelector('.icr-panel-list');
+      if (previousList) listScroll[previousList.dataset.view] = previousList.scrollTop;
+      const tabs = el('div', undefined, 'icr-actions icr-panel-tabs');
       for (const [name, label] of [['notes', '批注'], ['history', '历史']]) {
         const tab = button(label, () => { view = name; preview = false; renderPanel(); });
         tab.setAttribute('aria-pressed', String(view === name));
         tabs.append(tab);
       }
-      const list = el('section');
+      const list = el('section', undefined, 'icr-panel-list');
+      list.dataset.view = view;
       if (history) {
         for (const event of [...timeline].reverse()) {
           const row = el('article');
@@ -214,18 +221,32 @@ window.PrototypeReview = (() => {
         }
       }
       if (!list.childElementCount) list.append(el('p', history ? '暂无历史' : '暂无批注'));
-      const actions = el('div', undefined, 'icr-actions');
-      const output = el('textarea');
+      const output = el('textarea', undefined, 'icr-export-text');
       output.readOnly = true;
       output.setAttribute('aria-label', '导出文本');
       if (preview) output.value = exportText(history);
-      actions.append(button('查看导出格式', () => { preview = !preview; renderPanel(); }), button(history ? '复制历史' : '复制给 AI', async () => {
+      const footer = el('footer', undefined, 'icr-panel-footer');
+      const previewButton = button(preview ? '返回列表' : '预览导出', () => {
+        preview = !preview;
+        renderPanel();
+        if (preview) panel.querySelector('.icr-export-text').focus();
+        else panel.querySelector('.icr-export-toggle').focus();
+      }, 'icr-export-toggle');
+      footer.append(previewButton, button(history ? '复制历史' : '复制给 AI', async () => {
         const text = exportText(history);
         try { await navigator.clipboard.writeText(text); message('已复制'); }
-        catch { preview = true; renderPanel(); panel.querySelector('textarea').select(); message('已选中文本，可手动复制'); }
-      }));
-      panel.replaceChildren(header, tabs, list, actions);
-      if (preview) panel.append(output);
+        catch {
+          if (panel.hidden || view !== list.dataset.view) return;
+          preview = true;
+          renderPanel();
+          const field = panel.querySelector('.icr-export-text');
+          field.focus();
+          field.select();
+          message('已选中文本，可手动复制');
+        }
+      }, 'icr-primary'));
+      panel.replaceChildren(header, tabs, preview ? output : list, footer);
+      if (!preview) list.scrollTop = listScroll[view];
     }
 
     async function locateNote(note) {
@@ -290,16 +311,12 @@ window.PrototypeReview = (() => {
       const text = (node.children.length ? node.innerText : node.textContent).replace(/[\r\n]+/g, ' ');
       node.removeAttribute('contenteditable');
       node.blur();
-      const after = { text, color: node.style.color };
       if (!save) {
-        node.textContent = before.text;
-        node.style.color = before.color;
+        node.textContent = before;
         return;
       }
-      const changes = Object.keys(before).filter(key => before[key] !== after[key])
-        .map(type => ({ type, before: before[type], after: after[type] }));
       if (node.children.length || node.textContent !== text) node.textContent = text;
-      if (changes.length) append('edit', { screen, target, changes });
+      if (text !== before) append('edit', { screen, target, changes: [{ type: 'text', before, after: text }] });
     }
 
     function compose(anchor, note, point) {
@@ -321,15 +338,8 @@ window.PrototypeReview = (() => {
     function startEdit(node) {
       if (active?.node === node) return;
       finish(true);
-      const before = { text: node.textContent, color: node.style.color };
+      const before = node.textContent;
       const actions = el('div', undefined, 'icr-actions');
-      for (const [name, color] of [['炭黑', '#111827'], ['灰色', '#6b7280'], ['深蓝', '#1e40af'], ['墨绿', '#166534']]) {
-        const swatch = button('', () => { node.style.color = color; node.focus({ preventScroll: true }); }, 'icr-swatch');
-        swatch.style.backgroundColor = color;
-        swatch.setAttribute('aria-label', name);
-        swatch.addEventListener('mousedown', e => e.preventDefault());
-        actions.append(swatch);
-      }
       actions.append(button('保存', () => finish(true), 'icr-primary'), button('取消', () => finish(false)));
       node.setAttribute('contenteditable', 'plaintext-only');
       show({ kind: 'edit', node, anchor: node, before, screen: screenOf(node).dataset.screenId, target: node.dataset.editable }, actions);
@@ -360,7 +370,13 @@ window.PrototypeReview = (() => {
     const drawerButton = button('批注记录', toggleDrawer);
     editButton.title = '直接编辑 (E)';
     noteButton.title = '添加批注 (A)';
-    for (const toggle of [editButton, noteButton]) toggle.setAttribute('aria-pressed', 'false');
+    for (const [toggle, key] of [[editButton, 'E'], [noteButton, 'A']]) {
+      toggle.setAttribute('aria-pressed', 'false');
+      toggle.setAttribute('aria-keyshortcuts', key);
+      const hint = el('kbd', key);
+      hint.setAttribute('aria-hidden', 'true');
+      toggle.append(' ', hint);
+    }
     tools.append(editButton, noteButton, drawerButton);
 
     const chrome = '[data-review-tools], .icr-ui, .icr-pin';

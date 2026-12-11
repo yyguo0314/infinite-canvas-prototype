@@ -1,0 +1,45 @@
+.icf-flow-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  z-index: 4;
+  pointer-events: none;
+  color: var(--flow-line, #697081);
+}
+.icf-flow-layer [data-flow-hidden] { display: none; }
+.icf-flow-line, .icf-flow-hit { fill: none; }
+.icf-flow-line {
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-dasharray: 5 4;
+}
+.icf-flow-hit {
+  stroke: transparent;
+  stroke-width: 18;
+  vector-effect: non-scaling-stroke;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.icf-flow-label rect {
+  fill: var(--flow-label-bg, #fff);
+  stroke: var(--flow-label-border, #d9dce4);
+  pointer-events: visiblePainted;
+  cursor: pointer;
+}
+.icf-flow-label text {
+  fill: var(--flow-label-text, #343b4c);
+  font: 600 11px system-ui, sans-serif;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.icf-flow-layer g[role="button"]:is(:hover, :focus-visible, .is-active) {
+  color: var(--flow-accent, #4f46e5);
+}
+.icf-flow-label:is(:hover, .is-active) rect { stroke: var(--flow-accent, #4f46e5); }
+.icf-flow-layer g[role="button"]:focus-visible { outline: none; }
+[data-icf-highlight] {
+  outline: 2px solid var(--flow-accent, #4f46e5);
+  outline-offset: 2px;
+}
