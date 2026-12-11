@@ -1,6 +1,6 @@
 ---
 name: infinite-canvas-prototype
-description: Build or iterate on single-file interactive HTML product prototypes with a pan-and-zoom canvas, clickable multi-screen flows, scenario switching, in-place copy editing, and persistent DOM annotation history.
+description: Build or iterate on single-file interactive HTML product prototypes with a pan-and-zoom canvas, clickable flows, visual overviews, scenario switching, requirements tied to screen elements, in-place copy editing, and persistent review notes.
 ---
 
 # Infinite Canvas Interactive Prototype Skill（无限画布交互原型技能）
@@ -11,11 +11,12 @@ Build high-fidelity, runnable product prototypes in a single self-contained `.ht
 
 ## 1. Core Architecture（核心架构约定）
 
-Every generated prototype MUST include these 5 layers in a single `.html` file (using Tailwind CSS CDN + Lucide Icons CDN, vanilla JS state, zero external build dependencies):
+Include these six layers in a single `.html` file. Inline styles, scripts, and assets so the prototype opens directly with zero build steps.
 
 1. **Infinite Canvas Viewport（无限画布层）**
    - Dot-grid background (`radial-gradient`), smooth mouse-drag panning on empty space, cursor-centered wheel zooming (`35%`–`150%`), and bottom-left zoom controls (`-` / `%` / `+` / `适配全览 Fit`).
    - Lay out all core screens side-by-side (`x` spaced ~100px apart) on a transformable `#canvas-stage`.
+   - Place a compact, collapsible **视觉概览** card to the left of the screens. Include it in Fit and hide it in Play.
    - Keep overview arrows in the space between cards, with separate tracks for reciprocal navigation. A click on the line or trigger label brings the actual navigation control and destination element into view and highlights them together. Highlight the corresponding line when the user triggers navigation from the screen.
 
 2. **Real Interactive Screens + Play Mode（真实交互 + 单屏预览）**
@@ -25,10 +26,12 @@ Every generated prototype MUST include these 5 layers in a single `.html` file (
    - In Play, the fallthrough path of a click on static content briefly outlines visible, wired controls in the current screen or open dialog. Inline [preview-hints.css](assets/preview-hints.css) and [preview-hints.js](assets/preview-hints.js), then call `PrototypePreviewHints.show(surface, selector)` with a selector for the prototype's working controls. Let real actions and review modes handle their own clicks.
 
 3. **Scenario State Switcher（多场景状态切换）**
-   - Include a top toolbar segmented control: **正常态 (Normal)** | **空态 (Empty)** | **加载态 (Loading)**.
-   - **Normal**: Rich, realistic domain data (never `Lorem ipsum`).
-   - **Empty**: Clean empty-state illustrations/icons, zeroed KPIs, and working primary CTA to create the first item.
-   - **Loading**: Crisp `animate-pulse` skeleton blocks matching the real layout geometry.
+   - Include a top toolbar segmented control with **正常态 (Normal)** | **空态 (Empty)** | **加载态 (Loading)** | **错误态 (Error)**.
+   - **Normal** uses realistic domain data.
+   - **Empty** explains why there is no content and offers a working next step suitable for the product.
+   - **Loading** uses pulsing skeletons that match the final content geometry.
+   - **Error** explains what failed and provides a working **重试** button. Retry restores Normal directly or through a brief Loading state and keeps the toolbar in sync.
+   - Add business-specific states when needed, such as signed out or access denied.
 
 4. **Direct Edit Mode — Shortcut `E`（直接编辑文案）**
    - Put `data-editable="ScreenName > selector"` on the text-only element. Wrap the label in its own span if a button also has an icon. Keep that identifier stable across renders and scenarios when it refers to the same text.
@@ -41,6 +44,10 @@ Every generated prototype MUST include these 5 layers in a single `.html` file (
    - **批注记录** provides positioning, editing, resolving, reopening, and removing. **历史** retains the original descriptions, revisions, state changes, and direct edits with timestamps. Deleted notes remain in history. History and current notes load from browser storage and survive switching modes, scenarios, and reopening the same page.
    - Keep export actions in a fixed drawer footer below the scrollable list. **预览导出** shows the exact Markdown text for checking or manual copying. **复制给 AI** is the primary action and copies open notes and text edits with their screen and DOM target. The history tab previews and copies the full history.
 
+6. **Requirements Mode — Shortcut `S`（需求说明）**
+   - Declare static product intent, business rules, interaction triggers, and field or boundary cases. Give rules real DOM targets. Show them in a screen-grouped drawer and use numbered `§` badges to distinguish them from feedback pins.
+   - Treat **说明** as mutually exclusive with **编辑** and **批注**. The current drawer closes when switching to the other review mode. While **说明** is active, screen clicks are reserved for inspection. A rule or badge click locates and highlights the target in Canvas or Play.
+
 ```markdown
 ## UI Prototype Annotations (For AI Coding Agent)
 File: prototype.html
@@ -48,7 +55,7 @@ File: prototype.html
 ### #1 · screen-auth
 - Selector: AuthScreen > button.btn-login-primary
 - Element: login-primary
-- Feedback: 将主按钮改为炭黑色，文案改为「立即登录」。
+- Feedback: 将登录按钮文案改为「继续登录」，让用户知道下一步会进入登录流程。
 
 ### Direct Edit Log (Sync to Source)
 screen-home · 直接编辑 · WorkspaceHome > h2.board-title
@@ -80,6 +87,11 @@ const flowLayer = PrototypeFlows.mount({
 - Call `flowLayer.refresh()` after screens, scenarios, view modes or layout change. Call `flowLayer.highlight(flowId)` when a product control triggers that transition. If the host starts canvas gestures in capture, exclude targets inside `#flow-svg`.
 - Verify reciprocal lines stay clear of screen content and each other. Move a trigger away from the card center, change zoom and switch scenarios. Activating the line still locates the exact trigger and destination.
 
+### Wire the Style Overview into the HTML（接入视觉概览）
+
+- Inline [style-overview.css](assets/style-overview.css) and [style-overview.js](assets/style-overview.js). Reserve a container to the left of the first screen in the stage, outside screen and connector geometry. Hide it using the host's Play view selector.
+- Call `PrototypeStyleOverview.mount({ container, colors, typography, controls })`. Pass 6–10 `[label, color]` pairs using product colors or CSS variables. Pass a DOM node or fragment for each set of typography and control samples. Use the product's real text and styles for a few type levels and 3–4 visual-only controls. The card shows semantic labels and swatches. Its summary toggles the card, and `open: false` starts it collapsed.
+
 ### Wire the Review Components into the HTML（接入批注与直接编辑）
 
 Inline [review.css](assets/review.css) in a `<style>` and [review.js](assets/review.js) in a `<script>` after the prototype markup. Use the inlined implementation when generating or upgrading a prototype. For upgrades, replace the old review handlers and connect any saved legacy data that exists before switching storage.
@@ -91,16 +103,21 @@ Inline [review.css](assets/review.css) in a `<style>` and [review.js](assets/rev
 - The journal uses browser-local storage. For iterations that need the same history, keep the prototype ID, storage origin, and stable target IDs. For files opened directly, keep the same browser profile and file path. The history tab can copy the record when storage is unavailable.
 - Verify using the generated HTML. Create a note from a real button, revise and resolve it, then reload and check both versions in history. With a long list, verify the footer stays at the bottom while records scroll. Open the export preview and compare its text to the copy action. Edit a button label and switch scenarios or modes. Verify the text survives and the button performs its normal action after leaving review mode.
 
+### Wire Requirements Mode into the HTML（接入需求说明）
+
+- Inline [specs.css](assets/specs.css) and [specs.js](assets/specs.js) along with the current [review.js](assets/review.js). The toolbar uses `[data-review-tools]` and the existing review button styles. The current review component also runs on prototypes that only use **编辑** and **批注**.
+- Call `const specs = PrototypeSpecs.mount({ groups, locate })`. Each group has `screen` (its `data-screen-id`), `title`, and `rules`. Each rule has `target` (its `data-proto-el`), `title`, `description`, and `boundary`. Keep rule text specific to the behavior a reviewer needs to verify.
+- Reuse the host's asynchronous `locate(screenId, targetId)`. Resolve after switching to the target screen and bringing the element into view. The host can reveal a scenario-specific element when the rule is selected. The drawer keeps rules readable when a target is absent. Call `specs.refresh()` after view, scenario, or screen DOM changes. Use the optional `onToggle(active)` callback when the host needs to reposition the canvas or Play screen around the drawer.
+- Exclude `[data-ics-active] [data-screen-id]` and `.ics-pin` from canvas gesture capture. Use `--review-panel-bottom` to clear any floating host toolbar. Check that `S` leaves text inputs and IME composition alone and that switching to **编辑** or **批注** closes the spec drawer.
+
 ---
 
-## 2. Visual Design Discipline（视觉与审美硬约束）
+## 2. Visual Design Discipline（产品视觉与品质底线）
 
-- **Aesthetic**: Follow Apple HIG / Linear / Raycast minimalism — crisp `1px solid #E5E7EB` borders, generous whitespace, clear typographic hierarchy (`Inter` + system CJK fonts), monochrome charcoal primary actions (`#111827`), and restrained accent colors (`#4F46E5` reserved strictly for annotation/focus highlights).
-- **Anti-Slop Rules**:
-  - NO generic neon purple/pink gradients or heavy drop shadows.
-  - NO placeholder `Lorem ipsum` or dead/unwired buttons.
-  - NO browser native `alert()` / `confirm()` / `prompt()` — use in-page toasts or modals.
-- **Responsive Toolbar**: Keep the top bar single-line and show uppercase `<kbd>` hints after the labels **编辑 E** and **批注 A**. Allow horizontal scrolling when space is tight.
+- Choose the visual theme, typography, colors and component style for the actual product and its audience.
+- Use a clear visual hierarchy and realistic domain copy. Replace placeholder `Lorem ipsum` and connect every actionable button to working behavior.
+- Show messages and confirmations in the prototype UI using toasts or modals. Avoid browser-native `alert()`, `confirm()`, and `prompt()`.
+- Keep the top toolbar on one line with horizontal scrolling where needed. Show uppercase `<kbd>` hints beside **编辑 E**, **批注 A**, and **说明 S**.
 
 ---
 

@@ -6,24 +6,37 @@
   <meta name="color-scheme" content="dark">
   <title>意阅原型</title>
 <style>
-:root { color-scheme: dark; font-family: Inter, -apple-system, "PingFang SC", "Noto Sans CJK SC", sans-serif; color: #e8ece3; }
+:root {
+  color-scheme: dark;
+  font-family: Inter, -apple-system, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  color: #e8ece3;
+  --spec-surface: #222a21;
+  --spec-border: #485545;
+  --spec-ink: #e9eee5;
+  --spec-muted: #b8c2b4;
+  --spec-mark: #ebc68e;
+  --spec-highlight: #ebc68e;
+}
 * { box-sizing: border-box; }
 body { margin: 0; }
 button, input { font: inherit; }
 button { cursor: pointer; }
 [hidden] { display: none !important; }
 button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-offset: 3px; }
-.phone-body {
+.phone-body, .cs-style-overview {
   --paper: #171b17;
   --ink: #e9eee5;
   --muted: #a8b0a3;
   --fern: #adc7a2;
   --line: #323a30;
   --leaf: #293328;
+  --surface: #1f251e;
+  --primary: #b0cb9f;
+  --error: #e4b29c;
   color: var(--ink);
-  background-color: var(--paper);
   font-size: 14px;
 }
+.phone-body { background-color: var(--paper); }
 .reader-app { height: 100%; display: flex; flex-direction: column; position: relative; overflow: hidden; }
 .reader-app button { border: 0; background: none; color: inherit; padding: 0; }
 .ri { display: inline-block; width: 20px; height: 20px; vertical-align: middle; flex: none; }
@@ -47,7 +60,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
 .section-top { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; gap: 8px; }
 .section-top h2 { margin: 0; font-size: 15px; font-weight: 800; }
 .section-top time { color: var(--muted); font-size: 11px; letter-spacing: .02em; }
-.feature { overflow: hidden; background: #1f251e; border: 1px solid #343d32; border-radius: 16px; }
+.feature { overflow: hidden; background: var(--surface); border: 1px solid #343d32; border-radius: 16px; }
 .feature-hit { display: block; width: 100%; text-align: left; }
 .feature-cover { display: block; position: relative; height: 167px; background: var(--leaf); }
 .feature-cover img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 57%; }
@@ -110,13 +123,16 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
 .blank-illustration .ri { width: 26px; height: 26px; }
 .blank h2 { margin: 15px 0 5px; font-size: 17px; }
 .blank p { color: var(--muted); font-size: 12px; margin: 0 0 14px; line-height: 1.6; max-width: 220px; }
-.reader-app .primary { display: inline-flex; align-items: center; justify-content: center; min-height: 35px; padding: 0 13px; background: #b0cb9f; color: #182117; border-radius: 9px; font-size: 12px; font-weight: 750; }
+.reader-app .primary { display: inline-flex; align-items: center; justify-content: center; min-height: 35px; padding: 0 13px; background: var(--primary); color: #182117; border-radius: 9px; font-size: 12px; font-weight: 750; }
+.error-state { min-height: 100%; align-content: center; }
+.error-state .blank-illustration { background: #362b23; color: var(--error); border: 1px solid #574136; }
+.reader-app :is(.icon-action, .channel-bar button):disabled { opacity: .5; cursor: default; }
 .sheet-shade { position: absolute; inset: 0; z-index: 7; background: #090b09aa; display: flex; flex-direction: column; justify-content: flex-end; }
 .sheet { border-radius: 20px 20px 0 0; background: var(--paper); max-height: 91%; min-height: 210px; padding: 15px 17px 19px; display: flex; flex-direction: column; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
 .sheet-head h2 { margin: 0; font-size: 17px; }
 .sheet-body { overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
-.sheet-body input { display: block; min-height: 40px; width: 100%; background: #1f251e; color: var(--ink); padding: 8px 10px; border: 1px solid #495646; border-radius: 9px; margin: 2px 0 9px; }
+.sheet-body :is(input, .input-sample) { display: block; min-height: 40px; width: 100%; background: var(--surface); color: var(--ink); padding: 8px 10px; border: 1px solid #495646; border-radius: 9px; margin: 2px 0 9px; }
 .sheet form label { display: block; font-size: 12px; font-weight: 700; }
 .sheet .article-image { display: block; width: 100%; height: 164px; object-fit: cover; border-radius: 11px; }
 .sheet .article-title { margin: 12px 0 6px; font-size: 23px; line-height: 1.35; letter-spacing: -.025em; }
@@ -244,6 +260,24 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
   pointer-events: none;
 }
 .canvas-shell .cs-stage.cs-moving { transition: transform 260ms cubic-bezier(.2, .7, .25, 1); }
+.cs-style-overview {
+  position: absolute;
+  top: 0;
+  left: -286px;
+  width: 252px;
+  --style-overview-surface: var(--paper);
+  --style-overview-border: var(--line);
+  --style-overview-muted: var(--muted);
+}
+.cs-style-type { display: grid; gap: 7px; margin: 0; }
+.cs-style-type > div { display: grid; grid-template-columns: 3.2em minmax(0, 1fr); align-items: baseline; gap: 4px; }
+.cs-style-type dt { color: var(--muted); font-size: 11px; }
+.cs-style-type dd { margin: 0; padding: 0; }
+.reader-app.cs-style-controls { height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 7px; overflow: visible; }
+.cs-style-controls .follow-action { display: inline-flex; align-items: center; }
+.cs-style-controls .feature-tag { position: static; }
+.cs-style-controls .sheet-body { flex-basis: 100%; }
+.cs-style-controls .input-sample { margin: 0; color: var(--muted); }
 .canvas-shell .cs-slot {
   position: absolute;
   inset: 0 auto auto 0;
@@ -288,7 +322,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
 }
 .canvas-shell[data-view="play"] .cs-stage { width: 390px; height: 790px; }
 .canvas-shell[data-view="play"] .cs-slot[data-screen-slot] { left: 0; }
-.canvas-shell[data-view="play"] :is(#flow-svg, .cs-screen-name, .cs-pan-surface, .cs-zoom) { display: none; }
+.canvas-shell[data-view="play"] :is(#flow-svg, .cs-screen-name, .cs-pan-surface, .cs-zoom, .cs-style-overview) { display: none; }
 
 @media (max-width: 670px) {
   .canvas-shell .cs-toolbar { gap: 7px; padding: 8px; }
@@ -494,6 +528,101 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
 }
 .icr-notice { bottom: 16px; left: 50%; transform: translateX(-50%); padding: 8px 14px; z-index: 10003; }
 
+.ico-card {
+  pointer-events: auto;
+  background: var(--style-overview-surface, Canvas);
+  border: 1px solid var(--style-overview-border, color-mix(in srgb, currentColor 22%, transparent));
+  border-radius: 14px;
+}
+.ico-card > summary { cursor: pointer; padding: 12px 14px; font-size: 15px; font-weight: 750; }
+.ico-card > summary::marker { color: var(--style-overview-muted, inherit); font-size: .8em; }
+.ico-card > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: inherit; }
+.ico-section { padding: 10px 0 12px; margin-inline: 14px; border-top: 1px solid var(--style-overview-border, color-mix(in srgb, currentColor 20%, transparent)); }
+.ico-section > h3 { margin: 0 0 9px; color: var(--style-overview-muted, inherit); font-size: 12px; font-weight: 650; }
+.ico-palette { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0; margin: 0; list-style: none; }
+.ico-palette > li { display: grid; gap: 3px; min-width: 0; font-size: 11px; }
+.ico-swatch { height: 23px; border: 1px solid color-mix(in srgb, currentColor 21%, transparent); border-radius: 6px; }
+
+:where([data-screen-id]) { position: relative; }
+[data-ics-active] .icr-pin, .ics-panel[hidden], .ics-status[hidden] { display: none !important; }
+.ics-pin {
+  appearance: none;
+  position: absolute;
+  z-index: 9;
+  min-width: 29px;
+  height: 23px;
+  padding: 0 4px;
+  border: 1px solid var(--spec-mark-border, #945018);
+  border-radius: 5px;
+  color: var(--spec-mark-ink, #33200a);
+  background: var(--spec-mark, #ffdb9a);
+  font: 750 13px/1 system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.ics-pin:focus-visible { outline: 2px solid var(--spec-highlight, #ad651b); outline-offset: 2px; }
+[data-ics-highlight] { outline: 2px solid var(--spec-highlight, #ad651b); outline-offset: -2px; }
+.ics-panel {
+  position: fixed;
+  z-index: 10001;
+  top: var(--review-panel-top, 64px);
+  right: 10px;
+  bottom: var(--review-panel-bottom, 12px);
+  width: min(344px, calc(100vw - 20px));
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--spec-border, #d7d5cf);
+  border-radius: 12px;
+  background: var(--spec-surface, #fff);
+  color: var(--spec-ink, #262622);
+  font: 14px/1.5 system-ui, sans-serif;
+}
+.ics-panel > header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 14px; border-bottom: 1px solid var(--spec-border, #d7d5cf); }
+.ics-panel h2 { margin: 0; font-size: 16px; }
+.ics-close, .ics-rule {
+  appearance: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ics-close { padding: 4px 9px; border: 1px solid var(--spec-border, #d7d5cf); border-radius: 6px; background: transparent; font-size: 12px; }
+.ics-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 10px 10px; }
+.ics-list h3 { margin: 11px 4px 4px; color: var(--spec-muted, #626057); font-size: 12px; }
+.ics-rule {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  padding: 8px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: start;
+}
+.ics-rule:hover, .ics-rule[aria-current], .ics-close:hover { background: color-mix(in srgb, var(--spec-mark, #d98d2d) 15%, transparent); }
+.ics-panel button:focus-visible { outline: 2px solid var(--spec-highlight, #ad651b); outline-offset: -2px; }
+.ics-number {
+  align-self: start;
+  display: grid;
+  place-items: center;
+  min-width: 22px;
+  min-height: 22px;
+  border-radius: 4px;
+  background: var(--spec-mark, #ffdb9a);
+  color: var(--spec-mark-ink, #33200a);
+  font-size: 12px;
+  font-weight: 750;
+}
+.ics-rule-copy { display: grid; gap: 3px; font-size: 13px; overflow-wrap: anywhere; }
+.ics-rule-copy strong { font-size: 14px; }
+.ics-rule-copy small, .ics-status { color: var(--spec-muted, #626057); font-size: 12px; }
+.ics-status { margin: 0; padding: 8px 14px; border-top: 1px solid var(--spec-border, #d7d5cf); }
+@media (max-width: 670px) {
+  .ics-panel { top: auto; height: min(300px, 42dvh); }
+}
+
 /* Dark theme scoped to this prototype's inlined review controls. */
 [data-review-tools], .icr-ui { color: #e9eee5; }
 .icr-button, .icr-panel, .icr-pop, .icr-tip, .icr-notice { color: #e9eee5; background: #222a21; border-color: #485545; }
@@ -521,6 +650,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
       <button type="button" data-scenario-button="normal" aria-pressed="true">正常</button>
       <button type="button" data-scenario-button="empty" aria-pressed="false">空态</button>
       <button type="button" data-scenario-button="loading" aria-pressed="false">加载</button>
+      <button type="button" data-scenario-button="error" aria-pressed="false">错误</button>
     </div>
     <div data-review-tools role="group" aria-label="原型审阅"></div>
   </header>
@@ -534,6 +664,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
     <div class="cs-pan-surface" aria-hidden="true"></div>
     <div class="cs-stage" id="canvas-stage">
       <svg id="flow-svg"></svg>
+      <aside class="cs-style-overview" data-style-overview></aside>
       <div class="cs-slot" data-screen-slot="feed">
         <h2 class="cs-screen-name">首页</h2>
         <div class="cs-phone" data-screen-id="feed"><div class="phone-body"></div></div>
@@ -552,12 +683,28 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
   </main>
 </div>
 
+<template id="style-type-samples">
+  <dl class="cs-style-type">
+    <div><dt>标题</dt><dd class="feature-title">把早晨留给一杯慢咖啡</dd></div>
+    <div><dt>副标题</dt><dd class="story-title">今日精选</dd></div>
+    <div><dt>正文</dt><dd class="feature-dek">沿着天目里的梧桐，给自己留出半天闲逛。</dd></div>
+    <div><dt>辅助</dt><dd class="meta">街巷观察 · 6 分钟阅读</dd></div>
+  </dl>
+</template>
+<template id="style-control-samples">
+  <div class="reader-app cs-style-controls">
+    <span class="primary">载入推荐</span><span class="follow-action">取消关注</span><span class="feature-tag">城市</span>
+    <div class="sheet-body"><span class="input-sample">标题、频道或来源</span></div>
+  </div>
+</template>
+
 <script>
 function createCanvas({ onScenario } = {}) {
   const shell = document.querySelector('.canvas-shell');
   const viewport = shell.querySelector('.cs-viewport');
   const panSurface = shell.querySelector('.cs-pan-surface');
   const stage = shell.querySelector('.cs-stage');
+  const overview = stage.querySelector('[data-style-overview]');
   const picker = shell.querySelector('.cs-screen-picker');
   const slots = Array.from(shell.querySelectorAll('[data-screen-slot]'));
   const viewButtons = Array.from(shell.querySelectorAll('[data-view-button]'));
@@ -574,7 +721,9 @@ function createCanvas({ onScenario } = {}) {
   let fitOnResize = true;
   let drag;
   let transitionTimer;
-  const canvas = { navigate, locate, fit, fitToBounds, onLayout: null };
+  const specDrawer = () => document.querySelector('.ics-panel:not([hidden])');
+  const reviewDrawer = () => specDrawer() || document.querySelector('.icr-panel:not([hidden])');
+  const canvas = { navigate, locate, fitToBounds, setScenario, layoutReview, onLayout: null };
 
   function draw() {
     stage.style.transform = `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`;
@@ -602,20 +751,34 @@ function createCanvas({ onScenario } = {}) {
     const w = viewport.clientWidth;
     const h = viewport.clientHeight;
     if (!w || !h) return;
-    if (mode === 'play') {
-      camera.scale = Math.min(1, (w - 16) / 390, (h - 16) / 790);
-      camera.x = (w - 390 * camera.scale) / 2;
-      camera.y = (h - 790 * camera.scale) / 2;
+    const play = mode === 'play';
+    const left = play ? 0 : overview.offsetLeft;
+    const width = stage.offsetWidth - left;
+    const height = stage.offsetHeight;
+    const drawer = specDrawer();
+    if (drawer) {
+      const { frame, scale } = frameFor(width, height, play ? 8 : 20, 1, drawer);
+      if (!(scale > 0)) return;
+      camera.scale = scale;
+      camera.x = (frame.left + frame.right) / 2 - (left + width / 2) * scale;
+      camera.y = (frame.top + frame.bottom - height * scale) / 2;
+    } else if (play) {
+      camera.scale = Math.min(1, (w - 16) / width, (h - 16) / height);
+      camera.x = (w - width * camera.scale) / 2;
+      camera.y = (h - height * camera.scale) / 2;
     } else {
-      camera.scale = Math.max(.35, Math.min(1, (w - 60) / 890, (h - 68) / 825));
-      camera.x = (w - 890 * camera.scale) / 2;
-      camera.y = Math.max(16, (h - 825 * camera.scale - 34) / 2);
+      camera.scale = Math.min(1, (w - Math.min(60, w * .12)) / width, (h - 68) / height);
+      camera.x = (w - width * camera.scale) / 2 - left * camera.scale;
+      camera.y = Math.max(16, (h - height * camera.scale - 34) / 2);
     }
     draw();
   }
 
-  async function fitToBounds(bounds) {
-    if (mode !== 'canvas') return;
+  function layoutReview() {
+    if (mode === 'play' || fitOnResize) fit();
+  }
+
+  function frameFor(width, height, padding, maxScale, panel) {
     const visible = viewport.getBoundingClientRect();
     const area = {
       left: Math.max(0, -visible.left),
@@ -623,7 +786,7 @@ function createCanvas({ onScenario } = {}) {
       right: Math.min(visible.width, document.documentElement.clientWidth - visible.left),
       bottom: Math.min(visible.height, document.documentElement.clientHeight - visible.top)
     };
-    const drawer = document.querySelector('.icr-panel:not([hidden])')?.getBoundingClientRect();
+    const drawer = panel?.getBoundingClientRect();
     const sideAreas = [];
     if (drawer && drawer.left < visible.left + area.right && drawer.right > visible.left + area.left
         && drawer.top < visible.top + area.bottom && drawer.bottom > visible.top + area.top) {
@@ -634,14 +797,18 @@ function createCanvas({ onScenario } = {}) {
         { ...area, top: drawer.bottom - visible.top }
       );
     }
-    const padding = 20;
-    const scaleFor = frame => Math.min(1.5,
-      (frame.right - frame.left - 2 * padding) / bounds.width,
-      (frame.bottom - frame.top - 2 * padding) / bounds.height
+    const scaleFor = frame => Math.min(maxScale,
+      (frame.right - frame.left - 2 * padding) / width,
+      (frame.bottom - frame.top - 2 * padding) / height
     );
     const frame = sideAreas.filter(candidate => scaleFor(candidate) > 0)
       .sort((a, b) => scaleFor(b) - scaleFor(a))[0] ?? area;
-    const scale = scaleFor(frame);
+    return { frame, scale: scaleFor(frame) };
+  }
+
+  async function fitToBounds(bounds, maxScale = 1.5) {
+    if (mode !== 'canvas') return;
+    const { frame, scale } = frameFor(bounds.width, bounds.height, 20, maxScale, reviewDrawer());
     if (!(scale > 0)) return;
 
     fitOnResize = false;
@@ -669,11 +836,18 @@ function createCanvas({ onScenario } = {}) {
     canvas.onLayout?.();
   }
 
+  function setScenario(scenario) {
+    const button = scenarioButtons.find(peer => peer.dataset.scenarioButton === scenario);
+    if (!button || button.getAttribute('aria-pressed') === 'true') return;
+    for (const peer of scenarioButtons) peer.setAttribute('aria-pressed', String(peer === button));
+    onScenario?.(scenario);
+  }
+
   function centerScreen(id, force = false) {
     const card = slots.find(slot => slot.dataset.screenSlot === id).querySelector('.cs-phone');
     const bounds = viewport.getBoundingClientRect();
     const rect = card.getBoundingClientRect();
-    const drawer = document.querySelector('.icr-panel:not([hidden])')?.getBoundingClientRect();
+    const drawer = reviewDrawer()?.getBoundingClientRect();
     const usefulWidth = drawer && drawer.left - bounds.left > 260 ? drawer.left - bounds.left : bounds.width;
     const fits = rect.left >= bounds.left + 16 && rect.right <= bounds.left + usefulWidth - 16
       && rect.top >= bounds.top + 16 && rect.bottom <= bounds.bottom - 16;
@@ -701,9 +875,13 @@ function createCanvas({ onScenario } = {}) {
   }
 
   async function locate(id) {
-    if (!slots.some(slot => slot.dataset.screenSlot === id)) return;
+    const slot = slots.find(slot => slot.dataset.screenSlot === id);
+    if (!slot) return;
     if (mode === 'play') {
       navigate(id);
+    } else if (specDrawer()) {
+      const card = slot.querySelector('.cs-phone');
+      await fitToBounds({ left: slot.offsetLeft, top: slot.offsetTop + card.offsetTop, width: card.offsetWidth, height: card.offsetHeight }, 1);
     } else if (centerScreen(id, true)) {
       await new Promise(resolve => setTimeout(resolve, 275));
     }
@@ -711,7 +889,7 @@ function createCanvas({ onScenario } = {}) {
 
   function zoom(scale, x, y) {
     stopMove();
-    const next = Math.max(.35, Math.min(1.5, scale));
+    const next = Math.max(Math.min(.35, camera.scale), Math.min(1.5, scale));
     if (next === camera.scale) return;
     fitOnResize = false;
     const ratio = next / camera.scale;
@@ -728,11 +906,7 @@ function createCanvas({ onScenario } = {}) {
     });
   }
   for (const button of scenarioButtons) {
-    button.addEventListener('click', () => {
-      if (button.getAttribute('aria-pressed') === 'true') return;
-      for (const peer of scenarioButtons) peer.setAttribute('aria-pressed', String(peer === button));
-      onScenario?.(button.dataset.scenarioButton);
-    });
+    button.addEventListener('click', () => setScenario(button.dataset.scenarioButton));
   }
   for (const button of screenButtons) {
     button.addEventListener('click', () => navigate(button.dataset.screenPicker));
@@ -1135,6 +1309,7 @@ window.PrototypePreviewHints = (() => {
 
 // Inline this file once, after the prototype's markup.
 window.PrototypeReview = (() => {
+  const activationEvent = 'prototype:review-activate';
   const el = (tag, text, cls) => {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -1404,6 +1579,7 @@ window.PrototypeReview = (() => {
     function toggleDrawer() {
       finish(true);
       panel.hidden = !panel.hidden;
+      if (!panel.hidden) document.dispatchEvent(new CustomEvent(activationEvent, { detail: 'notes' }));
       renderPanel();
     }
 
@@ -1499,10 +1675,12 @@ window.PrototypeReview = (() => {
       document.documentElement.dataset.icrMode = mode;
       editButton.setAttribute('aria-pressed', String(mode === 'edit'));
       noteButton.setAttribute('aria-pressed', String(mode === 'note'));
+      if (mode) document.dispatchEvent(new CustomEvent(activationEvent, { detail: mode }));
     }
     const editButton = button('编辑', () => setMode('edit'));
     const noteButton = button('批注', () => setMode('note'));
     const drawerButton = button('批注记录', toggleDrawer);
+    drawerButton.dataset.reviewDrawer = '';
     editButton.title = '直接编辑 (E)';
     noteButton.title = '添加批注 (A)';
     for (const [toggle, key] of [[editButton, 'E'], [noteButton, 'A']]) {
@@ -1513,6 +1691,13 @@ window.PrototypeReview = (() => {
       toggle.append(' ', hint);
     }
     tools.append(editButton, noteButton, drawerButton);
+    document.addEventListener(activationEvent, event => {
+      if (event.detail !== 'spec') return;
+      setMode('');
+      if (panel.hidden) return;
+      panel.hidden = true;
+      renderPanel();
+    });
 
     const chrome = '[data-review-tools], .icr-ui, .icr-pin';
     function pick(node) {
@@ -1605,6 +1790,260 @@ window.PrototypeReview = (() => {
   return { mount };
 })();
 
+// Inline this file after the canvas markup.
+window.PrototypeStyleOverview = (() => {
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function section(title, body) {
+    const group = element('div', '', 'ico-section');
+    group.append(element('h3', title), body);
+    return group;
+  }
+
+  function mount({ container, colors, typography, controls, open = true }) {
+    const card = element('details', '', 'ico-card');
+    card.open = open;
+    const palette = element('ul', '', 'ico-palette');
+    for (const [label, color] of colors) {
+      const item = element('li');
+      const swatch = element('span', '', 'ico-swatch');
+      swatch.style.backgroundColor = color;
+      swatch.setAttribute('aria-hidden', 'true');
+      item.append(swatch, label);
+      palette.append(item);
+    }
+    card.append(element('summary', '视觉概览'), section('色板', palette),
+      section('字体层级', typography), section('控件样张', controls));
+    container.append(card);
+    return card;
+  }
+
+  return { mount };
+})();
+
+// Inline this file once, after the prototype's markup.
+window.PrototypeSpecs = (() => {
+  const screenSelector = '[data-screen-id]';
+  const activationEvent = 'prototype:review-activate';
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function button(label, className, action) {
+    const node = element('button', label, className);
+    node.type = 'button';
+    node.addEventListener('click', action);
+    return node;
+  }
+
+  function targets(rule) {
+    return document.querySelectorAll(`[data-screen-id="${CSS.escape(rule.screen)}"] [data-proto-el="${CSS.escape(rule.target)}"]`);
+  }
+
+  function anchor(target, screen, bounds) {
+    if (target.closest('[hidden], [inert], [aria-hidden="true"]') || getComputedStyle(target).visibility !== 'visible') return null;
+    const rect = target.getBoundingClientRect();
+    let left = Math.max(rect.left, bounds.left), right = Math.min(rect.right, bounds.right);
+    let top = Math.max(rect.top, bounds.top), bottom = Math.min(rect.bottom, bounds.bottom);
+    for (let parent = target.parentElement; parent && parent !== screen; parent = parent.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(parent);
+      if (overflowX === 'visible' && overflowY === 'visible') continue;
+      const clip = parent.getBoundingClientRect();
+      if (overflowX !== 'visible') {
+        left = Math.max(left, clip.left);
+        right = Math.min(right, clip.right);
+      }
+      if (overflowY !== 'visible') {
+        top = Math.max(top, clip.top);
+        bottom = Math.min(bottom, clip.bottom);
+      }
+    }
+    return right > left && bottom > top ? { right, top } : null;
+  }
+
+  function mount({ groups, locate, onToggle } = {}) {
+    const tools = document.querySelector('[data-review-tools]');
+    if (!tools || typeof locate !== 'function') throw new Error('Specs require data-review-tools and a locate callback.');
+    const root = document.documentElement;
+    const panel = element('aside', '', 'ics-panel');
+    panel.id = 'ics-panel';
+    panel.hidden = true;
+    panel.setAttribute('aria-label', '需求说明');
+    const header = element('header');
+    header.append(element('h2', '需求说明'), button('关闭', 'ics-close', close));
+    const list = element('div', '', 'ics-list');
+    const status = element('p', '', 'ics-status');
+    status.setAttribute('role', 'status');
+    status.hidden = true;
+    panel.append(header, list, status);
+    document.body.append(panel);
+
+    let active = false, selection, highlighted, revision = 0, frame = 0, composingTarget;
+    const toggle = button('说明', 'icr-button ics-toggle', () => setActive(!active));
+    const hint = element('kbd', 'S');
+    hint.setAttribute('aria-hidden', 'true');
+    toggle.append(' ', hint);
+    toggle.title = '需求说明 (S)';
+    toggle.setAttribute('aria-pressed', 'false');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-keyshortcuts', 'S');
+    toggle.setAttribute('aria-controls', panel.id);
+    tools.insertBefore(toggle, tools.querySelector('[data-review-drawer]'));
+
+    const rules = [];
+    for (const group of groups) {
+      const section = element('section');
+      section.append(element('h3', group.title));
+      for (const spec of group.rules) {
+        const rule = { ...spec, screen: group.screen, number: rules.length + 1, pins: new Map() };
+        rule.row = button('', 'ics-rule', () => select(rule));
+        const copy = element('span', '', 'ics-rule-copy');
+        copy.append(element('strong', rule.title), element('span', rule.description), element('small', rule.boundary));
+        rule.row.append(element('span', String(rule.number), 'ics-number'), copy);
+        section.append(rule.row);
+        rules.push(rule);
+      }
+      list.append(section);
+    }
+
+    function clearSelection() {
+      highlighted?.removeAttribute('data-ics-highlight');
+      selection?.row.removeAttribute('aria-current');
+      highlighted = selection = null;
+      status.hidden = true;
+    }
+
+    function close() {
+      setActive(false);
+      toggle.focus({ preventScroll: true });
+    }
+
+    function setActive(next) {
+      if (active === next) return;
+      if (next) document.dispatchEvent(new CustomEvent(activationEvent, { detail: 'spec' }));
+      active = next;
+      ++revision;
+      root.toggleAttribute('data-ics-active', active);
+      toggle.setAttribute('aria-pressed', String(active));
+      toggle.setAttribute('aria-expanded', String(active));
+      panel.hidden = !active;
+      if (!active) clearSelection();
+      onToggle?.(active);
+      refresh();
+    }
+
+    async function select(rule, fromPin = false) {
+      if (!active) return;
+      const serial = ++revision;
+      clearSelection();
+      if (fromPin) rule.row.scrollIntoView({ block: 'nearest' });
+      try {
+        await locate(rule.screen, rule.target);
+        if (!active || serial !== revision) return;
+        highlighted = [...targets(rule)].find(node => {
+          const screen = node.closest(screenSelector);
+          return anchor(node, screen, screen.getBoundingClientRect());
+        });
+        if (highlighted) {
+          selection = rule;
+          selection.row.setAttribute('aria-current', 'true');
+          highlighted.setAttribute('data-ics-highlight', '');
+          return;
+        }
+        status.textContent = '当前场景没有显示这项说明的对应元素。';
+      } catch {
+        if (!active || serial !== revision) return;
+        status.textContent = '暂时无法定位，请重试。';
+      }
+      status.hidden = false;
+    }
+
+    function refresh() {
+      if (highlighted && (!highlighted.isConnected || !highlighted.getClientRects().length || highlighted.closest('[inert]'))) clearSelection();
+      for (const rule of rules) {
+        const visible = new Set();
+        for (const target of active ? targets(rule) : []) {
+          const screen = target.closest(screenSelector);
+          const bounds = screen.getBoundingClientRect();
+          const point = anchor(target, screen, bounds);
+          if (!point) continue;
+          visible.add(target);
+          let pin = rule.pins.get(target);
+          if (!pin) {
+            pin = button('§' + rule.number, 'ics-pin', event => {
+              event.stopPropagation();
+              select(rule, true);
+            });
+            pin.setAttribute('aria-label', '说明 ' + rule.number + ' · ' + rule.title);
+            screen.append(pin);
+            rule.pins.set(target, pin);
+          }
+          // Convert the clipped anchor to the unscaled screen padding box.
+          const x = (point.right - bounds.left) * screen.offsetWidth / bounds.width - screen.clientLeft;
+          const y = (point.top - bounds.top) * screen.offsetHeight / bounds.height - screen.clientTop;
+          const left = Math.max(0, Math.min(x - 6, screen.clientWidth - pin.offsetWidth));
+          pin.style.left = left + screen.scrollLeft + 'px';
+          pin.style.top = Math.max(0, y - pin.offsetHeight + 3) + screen.scrollTop + 'px';
+        }
+        for (const [target, pin] of rule.pins) {
+          if (visible.has(target)) continue;
+          pin.remove();
+          rule.pins.delete(target);
+        }
+      }
+    }
+
+    function scheduleRefresh() {
+      if (!active || frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        refresh();
+      });
+    }
+
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'submit']) {
+      document.addEventListener(type, event => {
+        const node = event.target;
+        if (!active || !node.closest?.(screenSelector) || node.closest('.ics-pin')) return;
+        event.stopImmediatePropagation();
+        if (['mousedown', 'click', 'dblclick', 'submit'].includes(type)) event.preventDefault();
+      }, true);
+    }
+    document.addEventListener(activationEvent, event => {
+      if (event.detail !== 'spec') setActive(false);
+    });
+    document.addEventListener('compositionstart', event => { composingTarget = event.target; }, true);
+    document.addEventListener('compositionend', () => { composingTarget = null; }, true);
+    document.addEventListener('keydown', event => {
+      if (event.isComposing || event.keyCode === 229 || event.target === composingTarget) return;
+      if (active && event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        close();
+        return;
+      }
+      if (event.key.toLowerCase() !== 's' || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.repeat ||
+          event.target.closest?.('input, textarea, select, [contenteditable], [role="textbox"], [role="searchbox"], [role="combobox"]')) return;
+      event.preventDefault();
+      setActive(!active);
+    }, true);
+    document.addEventListener('scroll', scheduleRefresh, { capture: true, passive: true });
+    window.addEventListener('resize', scheduleRefresh);
+    return { refresh };
+  }
+
+  return { mount };
+})();
+
 
 const iconPaths = {
   book: '<path d="M12 7v14M3 18V4c4 0 6 .5 9 3 3-2.5 5-3 9-3v14c-4 0-6 .5-9 3-3-2.5-5-3-9-3Z"/>',
@@ -1619,7 +2058,8 @@ const iconPaths = {
   arrow: '<path d="m9 6 6 6-6 6"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
-  activity: '<path d="M3 19h18M6 15v-3m6 3V5m6 10V8"/>'
+  activity: '<path d="M3 19h18M6 15v-3m6 3V5m6 10V8"/>',
+  connection: '<path d="M3 8a16 16 0 0 1 18 0M6 12a11 11 0 0 1 6-2m7 3v4m0 3h.01M9 16a6 6 0 0 1 4-1m-1 5h.01"/>'
 };
 const icon = name => `<svg class="ri" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]}</svg>`;
 const photos = {
@@ -7537,7 +7977,7 @@ const state = {
 };
 const screens = Object.fromEntries(['feed', 'profile'].map(id => [id, document.querySelector(`[data-screen-id="${id}"] .phone-body`)]));
 const session = () => state.scenario === 'empty' ? state.empty : state.normal;
-const catalog = () => state.scenario === 'loading' || !session().seeded ? [] : stories;
+const catalog = () => ['loading', 'error'].includes(state.scenario) || !session().seeded ? [] : stories;
 const byId = id => stories.find(story => story.id === id);
 const escape = text => String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const screenNames = { feed: 'Feed', profile: 'Profile' };
@@ -7589,7 +8029,7 @@ function row(screen, story, placement = 'list') {
 }
 function feature(story) {
   return `<article class="feature" ${target('feed', 'featured-' + story.id)}>
-    <button class="feature-hit" type="button" ${action('open', story.id)}>
+    <button class="feature-hit" type="button" data-proto-el="featured-open" ${action('open', story.id)}>
       <span class="feature-cover">${img(story)}<span class="feature-tag">${story.topic}</span></span>
       <span class="feature-title" ${editable('feed', 'featured-' + story.id + ' .feature-title')}>${story.title}</span>
       <span class="feature-dek" ${editable('feed', 'featured-' + story.id + ' .feature-dek')}>${story.intro}</span>
@@ -7604,6 +8044,13 @@ function blank(screen, symbol, title, text, buttonLabel, buttonAction, value = '
     <button type="button" class="primary" ${action(buttonAction, value)} ${target(screen, 'empty-action')}><span ${editable(screen, '.empty-action-label')}>${buttonLabel}</span></button>
   </section>`;
 }
+function errorState(screen, title, description) {
+  return `<section class="blank error-state" ${target(screen, 'error-state')}>
+    <span class="blank-illustration">${icon('connection')}</span>
+    <h2 ${editable(screen, '.error-title')}>${title}</h2><p>${description}</p>
+    <button type="button" class="primary" ${action('retry')} ${target(screen, 'error-retry')}><span ${editable(screen, '.retry-label')}>重新加载</span></button>
+  </section>`;
+}
 function skeletonRows(count) {
   return Array.from({ length: count }, () => '<div class="story-row"><div class="skeleton small"></div><div class="skeleton-line-group"><div class="skeleton line" style="width:80%"></div><div class="skeleton line" style="width:44%"></div></div></div>').join('');
 }
@@ -7611,17 +8058,19 @@ function feed() {
   const screen = 'feed';
   const articles = catalog().filter(s => state.channel === '推荐' || s.topic === state.channel);
   const loading = state.scenario === 'loading';
+  const failed = state.scenario === 'error';
   const [first, ...others] = articles;
   let content = blank(screen, 'book', '还没有推荐', '载入一组文章，从感兴趣的话题开始。', '载入推荐', 'seed');
   const secondary = others.length > 0 ? `<div class="section-top list-heading"><h2 ${editable(screen, '.more-title')}>更多推荐</h2></div>${others.map(s => row(screen, s)).join('')}` : '';
   if (first) content = `<div class="section-top"><h2 ${target(screen, 'section-heading')} ${editable(screen, '.section-title')}>${state.channel === '推荐' ? '今日精选' : state.channel + '精选'}</h2><time datetime="2026-12-11">12月11日 · 周五</time></div>${feature(first)}${secondary}`;
   if (loading) content = `<div aria-label="正在加载推荐"><div class="skeleton line" style="width:70px"></div><div class="feature"><div class="skeleton image"></div><div class="skeleton line" style="width:63%"></div><div class="skeleton line" style="width:86%"></div><div class="skeleton line" style="width:35%"></div></div>${skeletonRows(3)}</div>`;
+  if (failed) content = errorState(screen, '暂时无法加载推荐', '请检查网络连接，再重新加载今日推荐。');
   return `<div class="reader-app">${status()}
     <header class="app-bar"><div class="wordmark"><span class="brand-mark">${icon('book')}</span><h1 ${target(screen, 'app-title')} ${editable(screen, 'h1')}>意阅 123</h1></div>
-      <button type="button" class="icon-action" aria-label="搜索文章" ${target(screen, 'search')} ${action('search')}>${icon('search')}</button>
+      <button type="button" class="icon-action" aria-label="搜索文章" ${target(screen, 'search')} ${action('search')} ${failed ? 'disabled' : ''}>${icon('search')}</button>
     </header>
     <div class="channel-bar" role="group" aria-label="内容频道">${channels.map((name, index) => `
-      <button type="button" aria-pressed="${state.channel === name}" ${target(screen, 'channel-' + index)} ${action('channel', index)}><span ${editable(screen, '.channel-' + index)}>${name}</span></button>`).join('')}
+      <button type="button" aria-pressed="${state.channel === name}" ${target(screen, 'channel-' + index)} ${action('channel', index)} ${failed ? 'disabled' : ''}><span ${editable(screen, '.channel-' + index)}>${name}</span></button>`).join('')}
     </div>
     <main class="app-scroll" aria-busy="${loading}">${content}</main>
     ${nav(screen)}${sheet(screen)}
@@ -7651,11 +8100,8 @@ function profile() {
   ];
   const showingSaved = state.profileTab === 'saved';
   const loading = state.scenario === 'loading';
-  return `<div class="reader-app">${status()}
-    <header class="app-bar"><h1 ${target(screen, 'app-title')} ${editable(screen, 'h1')}>我的</h1>
-      <button type="button" class="icon-action" aria-label="编辑资料" ${action('edit-account')} ${target(screen, 'edit-profile')}>${icon('pen')}</button>
-    </header>
-    <main class="app-scroll profile-scroll" aria-busy="${loading}">
+  const failed = state.scenario === 'error';
+  const content = failed ? errorState(screen, '暂时无法加载阅读记录', '收藏、阅读历史和关注暂不可用，请稍后重试。') : `
       <button type="button" class="account" ${action('edit-account')} ${target(screen, 'account')}>
         <span class="avatar" aria-hidden="true">${escape(Array.from(state.name)[0])}</span>
         <span class="account-text"><strong class="account-name">${escape(state.name)}</strong><span class="account-detail">@linyinuo</span></span>
@@ -7674,8 +8120,12 @@ function profile() {
           <button type="button" ${target(screen, 'tab-following')} ${action('profile-tab', 'following')} aria-pressed="${state.profileTab === 'following'}"><span ${editable(screen, '.tab-following-label')}>我的关注</span></button>
         </div>
         ${loading ? skeletonRows(2) : profileLibrary(screen)}
-      </section>
-    </main>
+      </section>`;
+  return `<div class="reader-app">${status()}
+    <header class="app-bar"><h1 ${target(screen, 'app-title')} ${editable(screen, 'h1')}>我的</h1>
+      <button type="button" class="icon-action" aria-label="编辑资料" ${action('edit-account')} ${target(screen, 'edit-profile')}>${icon('pen')}</button>
+    </header>
+    <main class="app-scroll profile-scroll" aria-busy="${loading}">${content}</main>
     ${nav(screen)}${sheet(screen)}
   </div>`;
 }
@@ -7715,6 +8165,7 @@ function sheet(screen) {
 }
 
 let review;
+let specs;
 let flowLayer;
 const flowEndpoints = new ResizeObserver(() => flowLayer?.refresh());
 
@@ -7744,6 +8195,7 @@ function render({ reset, focus } = {}) {
     if (node.querySelector('.sheet-body')) node.querySelector('.sheet-body').scrollTop = dialogScroll;
   }
   review?.refresh();
+  specs?.refresh();
   refreshFlowEndpoints();
   if (focus && state.sheet) {
     const screen = screens[state.sheet.screen];
@@ -7752,6 +8204,16 @@ function render({ reset, focus } = {}) {
   }
 }
 
+PrototypeStyleOverview.mount({
+  container: document.querySelector('[data-style-overview]'),
+  colors: [
+    ['主操作', 'var(--primary)'], ['来源强调', 'var(--fern)'], ['错误提示', 'var(--error)'],
+    ['阅读底色', 'var(--paper)'], ['卡片表面', 'var(--surface)'], ['封面底色', 'var(--leaf)'],
+    ['正文', 'var(--ink)'], ['辅助文字', 'var(--muted)'], ['分割线', 'var(--line)']
+  ],
+  typography: document.querySelector('#style-type-samples').content.cloneNode(true),
+  controls: document.querySelector('#style-control-samples').content.cloneNode(true)
+});
 render();
 const canvas = createCanvas({ onScenario(scenario) {
   state.scenario = scenario;
@@ -7764,15 +8226,83 @@ const canvas = createCanvas({ onScenario(scenario) {
 if (window.parent !== window && typeof window.claude?.use === 'function') {
   document.documentElement.style.setProperty('--review-panel-bottom', 'calc(68px + env(safe-area-inset-bottom, 0px))');
 }
-review = PrototypeReview.mount({ locate: async (id, targetId) => {
+const findTarget = (id, targetId) => screens[id]?.querySelector(`[data-proto-el="${CSS.escape(targetId)}"]`);
+
+async function locate(id, targetId, smooth = false) {
   await canvas.locate(id);
-  const node = screens[id].querySelector(`[data-proto-el="${CSS.escape(targetId)}"]`);
+  const node = findTarget(id, targetId);
   const scroll = node?.closest('.app-scroll, .sheet-body');
-  if (scroll) {
-    const scale = scroll.getBoundingClientRect().height / scroll.offsetHeight || 1;
-    scroll.scrollTop += (node.getBoundingClientRect().top - scroll.getBoundingClientRect().top) / scale - scroll.clientHeight / 3;
+  if (!scroll) return;
+  const bounds = scroll.getBoundingClientRect();
+  const scale = bounds.height / scroll.offsetHeight || 1;
+  const desired = scroll.scrollTop + (node.getBoundingClientRect().top - bounds.top) / scale - scroll.clientHeight / 3;
+  const top = Math.max(0, Math.min(scroll.scrollHeight - scroll.clientHeight, desired));
+  if (!smooth || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    scroll.scrollTop = top;
+  } else if (Math.abs(scroll.scrollTop - top) >= 1) {
+    await new Promise(resolve => {
+      const finish = () => {
+        clearTimeout(timer);
+        scroll.removeEventListener('scrollend', finish);
+        resolve();
+      };
+      const timer = setTimeout(finish, 400);
+      scroll.addEventListener('scrollend', finish);
+      scroll.scrollTo({ top, behavior: 'smooth' });
+    });
   }
-} });
+}
+
+async function locateSpec(id, targetId) {
+  if (!findTarget(id, targetId)) {
+    const requiredScenario = { 'empty-action': 'empty', 'error-retry': 'error' };
+    canvas.setScenario(requiredScenario[targetId] || 'normal');
+  }
+  if (findTarget(id, targetId)?.closest('[inert]')) {
+    state.sheet = null;
+    render();
+  }
+  await locate(id, targetId, true);
+}
+
+review = PrototypeReview.mount({ locate });
+specs = PrototypeSpecs.mount({
+  locate: locateSpec,
+  onToggle() {
+    PrototypePreviewHints.clear();
+    canvas.layoutReview();
+  },
+  groups: [
+    { screen: 'feed', title: '首页', rules: [
+      { target: 'search', title: '频道筛选与搜索',
+        description: '频道筛选只作用于首页推荐。搜索按标题、频道和来源匹配当前可用的全部文章。',
+        boundary: '关闭搜索后保留原频道。没有匹配时提示未找到文章。' },
+      { target: 'featured-open', title: '打开文章',
+        description: '点击精选封面、标题或推荐列表里的文章，会打开对应的阅读详情。',
+        boundary: '收藏与关注按钮各自更新状态。关闭详情后回到原列表位置。' },
+      { target: 'empty-action', title: '无内容时恢复',
+        description: '首页没有推荐时可点击「载入推荐」。从「我的」点「去首页看看」也会载入推荐。',
+        boundary: '补充推荐后，收藏、阅读历史和关注仍由实际操作产生。' },
+      { target: 'error-retry', title: '首页加载失败',
+        description: '首页加载失败时显示网络重试提示，底部导航可照常使用。',
+        boundary: '点「重新加载」恢复正常推荐。个人阅读记录随原会话恢复。' }
+    ] },
+    { screen: 'profile', title: '我的', rules: [
+      { target: 'tab-saved', title: '收藏同步',
+        description: '在首页、搜索结果或阅读详情收藏文章后，「我的」立即显示该文章并更新收藏数。',
+        boundary: '最近收藏排在最前。取消收藏后，列表与各处书签同时更新。' },
+      { target: 'tab-following', title: '关注来源',
+        description: '在阅读详情关注来源后，该来源立即出现在「我的关注」。',
+        boundary: '从「我的」取消关注会同步到详情。同一来源共用一份关注状态。' },
+      { target: 'tab-history', title: '阅读历史',
+        description: '打开文章详情即记入历史。再次打开同一篇只会将它移到最前。',
+        boundary: '搜索或收藏本身不增加记录。阅读概览按已打开的不同文章和频道计数。' },
+      { target: 'error-retry', title: '阅读记录加载失败',
+        description: '失败时以重试提示替代阅读概览和列表，仍可导航回首页。',
+        boundary: '点「重新加载」恢复原有收藏、阅读历史和关注，保留当前列表标签。' }
+    ] }
+  ]
+});
 flowLayer = PrototypeFlows.mount({
   stage: document.querySelector('#canvas-stage'),
   svg: document.querySelector('#flow-svg'),
@@ -7789,6 +8319,7 @@ flowLayer = PrototypeFlows.mount({
 refreshFlowEndpoints();
 canvas.onLayout = () => {
   review.refresh();
+  specs.refresh();
   flowLayer.refresh();
 };
 
@@ -7798,7 +8329,7 @@ for (const [screen, root] of Object.entries(screens)) {
     const sheet = event.target.closest('.sheet');
     if (!control || (control.classList.contains('sheet-shade') && sheet)) {
       const isPlay = root.closest('.canvas-shell').dataset.view === 'play';
-      const isReview = document.documentElement.dataset.icrMode;
+      const isReview = document.documentElement.dataset.icrMode || document.documentElement.hasAttribute('data-ics-active');
       const nativeControl = event.target.closest('input, select, textarea, button[type="submit"], a[href]');
       if (isPlay && !isReview && !nativeControl) {
         PrototypePreviewHints.show(sheet || root,
@@ -7842,6 +8373,8 @@ for (const [screen, root] of Object.entries(screens)) {
     } else if (command === 'profile-tab') {
       state.profileTab = value;
       render();
+    } else if (command === 'retry') {
+      canvas.setScenario('normal');
     } else if (command === 'seed' || command === 'browse') {
       if (state.scenario === 'empty') state.empty.seeded = true;
       state.channel = '推荐';
@@ -7855,6 +8388,7 @@ for (const [screen, root] of Object.entries(screens)) {
     state.sheet.query = event.target.value;
     root.querySelector('[data-results]').innerHTML = searchResults(state.sheet.query);
     review.refresh();
+    specs.refresh();
   });
   root.addEventListener('submit', event => {
     if (!event.target.hasAttribute('data-account-form')) return;

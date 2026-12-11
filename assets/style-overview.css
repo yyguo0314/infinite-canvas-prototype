@@ -1,0 +1,14 @@
+.ico-card {
+  pointer-events: auto;
+  background: var(--style-overview-surface, Canvas);
+  border: 1px solid var(--style-overview-border, color-mix(in srgb, currentColor 22%, transparent));
+  border-radius: 14px;
+}
+.ico-card > summary { cursor: pointer; padding: 12px 14px; font-size: 15px; font-weight: 750; }
+.ico-card > summary::marker { color: var(--style-overview-muted, inherit); font-size: .8em; }
+.ico-card > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: inherit; }
+.ico-section { padding: 10px 0 12px; margin-inline: 14px; border-top: 1px solid var(--style-overview-border, color-mix(in srgb, currentColor 20%, transparent)); }
+.ico-section > h3 { margin: 0 0 9px; color: var(--style-overview-muted, inherit); font-size: 12px; font-weight: 650; }
+.ico-palette { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0; margin: 0; list-style: none; }
+.ico-palette > li { display: grid; gap: 3px; min-width: 0; font-size: 11px; }
+.ico-swatch { height: 23px; border: 1px solid color-mix(in srgb, currentColor 21%, transparent); border-radius: 6px; }

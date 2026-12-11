@@ -1,5 +1,6 @@
 // Inline this file once, after the prototype's markup.
 window.PrototypeReview = (() => {
+  const activationEvent = 'prototype:review-activate';
   const el = (tag, text, cls) => {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -269,6 +270,7 @@ window.PrototypeReview = (() => {
     function toggleDrawer() {
       finish(true);
       panel.hidden = !panel.hidden;
+      if (!panel.hidden) document.dispatchEvent(new CustomEvent(activationEvent, { detail: 'notes' }));
       renderPanel();
     }
 
@@ -364,10 +366,12 @@ window.PrototypeReview = (() => {
       document.documentElement.dataset.icrMode = mode;
       editButton.setAttribute('aria-pressed', String(mode === 'edit'));
       noteButton.setAttribute('aria-pressed', String(mode === 'note'));
+      if (mode) document.dispatchEvent(new CustomEvent(activationEvent, { detail: mode }));
     }
     const editButton = button('编辑', () => setMode('edit'));
     const noteButton = button('批注', () => setMode('note'));
     const drawerButton = button('批注记录', toggleDrawer);
+    drawerButton.dataset.reviewDrawer = '';
     editButton.title = '直接编辑 (E)';
     noteButton.title = '添加批注 (A)';
     for (const [toggle, key] of [[editButton, 'E'], [noteButton, 'A']]) {
@@ -378,6 +382,13 @@ window.PrototypeReview = (() => {
       toggle.append(' ', hint);
     }
     tools.append(editButton, noteButton, drawerButton);
+    document.addEventListener(activationEvent, event => {
+      if (event.detail !== 'spec') return;
+      setMode('');
+      if (panel.hidden) return;
+      panel.hidden = true;
+      renderPanel();
+    });
 
     const chrome = '[data-review-tools], .icr-ui, .icr-pin';
     function pick(node) {

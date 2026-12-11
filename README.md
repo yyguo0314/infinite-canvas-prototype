@@ -2,4 +2,6 @@
 
 # infinite-canvas-prototype
 
-生成单文件 HTML 产品原型的 skill。入口在 [SKILL.md](SKILL.md)，流程连线、批注和文案编辑组件放在 [assets](assets/)。
+生成可直接在浏览器打开的单文件 HTML 产品原型。无限画布支持折叠视觉概览和双向流程定位，Play 支持单屏交互预览。场景栏提供正常、空态、加载和可重试的错误态。
+
+工具栏可切换直接编辑 **E**、持久化批注 **A** 和定位到屏幕元素的需求说明 **S**。组件可直接内嵌到原型中。[使用规范](SKILL.md) · [组件](assets/) · [意阅示例](yiyue-prototype.html)

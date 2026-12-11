@@ -1,0 +1,217 @@
+// Inline this file once, after the prototype's markup.
+window.PrototypeSpecs = (() => {
+  const screenSelector = '[data-screen-id]';
+  const activationEvent = 'prototype:review-activate';
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function button(label, className, action) {
+    const node = element('button', label, className);
+    node.type = 'button';
+    node.addEventListener('click', action);
+    return node;
+  }
+
+  function targets(rule) {
+    return document.querySelectorAll(`[data-screen-id="${CSS.escape(rule.screen)}"] [data-proto-el="${CSS.escape(rule.target)}"]`);
+  }
+
+  function anchor(target, screen, bounds) {
+    if (target.closest('[hidden], [inert], [aria-hidden="true"]') || getComputedStyle(target).visibility !== 'visible') return null;
+    const rect = target.getBoundingClientRect();
+    let left = Math.max(rect.left, bounds.left), right = Math.min(rect.right, bounds.right);
+    let top = Math.max(rect.top, bounds.top), bottom = Math.min(rect.bottom, bounds.bottom);
+    for (let parent = target.parentElement; parent && parent !== screen; parent = parent.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(parent);
+      if (overflowX === 'visible' && overflowY === 'visible') continue;
+      const clip = parent.getBoundingClientRect();
+      if (overflowX !== 'visible') {
+        left = Math.max(left, clip.left);
+        right = Math.min(right, clip.right);
+      }
+      if (overflowY !== 'visible') {
+        top = Math.max(top, clip.top);
+        bottom = Math.min(bottom, clip.bottom);
+      }
+    }
+    return right > left && bottom > top ? { right, top } : null;
+  }
+
+  function mount({ groups, locate, onToggle } = {}) {
+    const tools = document.querySelector('[data-review-tools]');
+    if (!tools || typeof locate !== 'function') throw new Error('Specs require data-review-tools and a locate callback.');
+    const root = document.documentElement;
+    const panel = element('aside', '', 'ics-panel');
+    panel.id = 'ics-panel';
+    panel.hidden = true;
+    panel.setAttribute('aria-label', '需求说明');
+    const header = element('header');
+    header.append(element('h2', '需求说明'), button('关闭', 'ics-close', close));
+    const list = element('div', '', 'ics-list');
+    const status = element('p', '', 'ics-status');
+    status.setAttribute('role', 'status');
+    status.hidden = true;
+    panel.append(header, list, status);
+    document.body.append(panel);
+
+    let active = false, selection, highlighted, revision = 0, frame = 0, composingTarget;
+    const toggle = button('说明', 'icr-button ics-toggle', () => setActive(!active));
+    const hint = element('kbd', 'S');
+    hint.setAttribute('aria-hidden', 'true');
+    toggle.append(' ', hint);
+    toggle.title = '需求说明 (S)';
+    toggle.setAttribute('aria-pressed', 'false');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-keyshortcuts', 'S');
+    toggle.setAttribute('aria-controls', panel.id);
+    tools.insertBefore(toggle, tools.querySelector('[data-review-drawer]'));
+
+    const rules = [];
+    for (const group of groups) {
+      const section = element('section');
+      section.append(element('h3', group.title));
+      for (const spec of group.rules) {
+        const rule = { ...spec, screen: group.screen, number: rules.length + 1, pins: new Map() };
+        rule.row = button('', 'ics-rule', () => select(rule));
+        const copy = element('span', '', 'ics-rule-copy');
+        copy.append(element('strong', rule.title), element('span', rule.description), element('small', rule.boundary));
+        rule.row.append(element('span', String(rule.number), 'ics-number'), copy);
+        section.append(rule.row);
+        rules.push(rule);
+      }
+      list.append(section);
+    }
+
+    function clearSelection() {
+      highlighted?.removeAttribute('data-ics-highlight');
+      selection?.row.removeAttribute('aria-current');
+      highlighted = selection = null;
+      status.hidden = true;
+    }
+
+    function close() {
+      setActive(false);
+      toggle.focus({ preventScroll: true });
+    }
+
+    function setActive(next) {
+      if (active === next) return;
+      if (next) document.dispatchEvent(new CustomEvent(activationEvent, { detail: 'spec' }));
+      active = next;
+      ++revision;
+      root.toggleAttribute('data-ics-active', active);
+      toggle.setAttribute('aria-pressed', String(active));
+      toggle.setAttribute('aria-expanded', String(active));
+      panel.hidden = !active;
+      if (!active) clearSelection();
+      onToggle?.(active);
+      refresh();
+    }
+
+    async function select(rule, fromPin = false) {
+      if (!active) return;
+      const serial = ++revision;
+      clearSelection();
+      if (fromPin) rule.row.scrollIntoView({ block: 'nearest' });
+      try {
+        await locate(rule.screen, rule.target);
+        if (!active || serial !== revision) return;
+        highlighted = [...targets(rule)].find(node => {
+          const screen = node.closest(screenSelector);
+          return anchor(node, screen, screen.getBoundingClientRect());
+        });
+        if (highlighted) {
+          selection = rule;
+          selection.row.setAttribute('aria-current', 'true');
+          highlighted.setAttribute('data-ics-highlight', '');
+          return;
+        }
+        status.textContent = '当前场景没有显示这项说明的对应元素。';
+      } catch {
+        if (!active || serial !== revision) return;
+        status.textContent = '暂时无法定位，请重试。';
+      }
+      status.hidden = false;
+    }
+
+    function refresh() {
+      if (highlighted && (!highlighted.isConnected || !highlighted.getClientRects().length || highlighted.closest('[inert]'))) clearSelection();
+      for (const rule of rules) {
+        const visible = new Set();
+        for (const target of active ? targets(rule) : []) {
+          const screen = target.closest(screenSelector);
+          const bounds = screen.getBoundingClientRect();
+          const point = anchor(target, screen, bounds);
+          if (!point) continue;
+          visible.add(target);
+          let pin = rule.pins.get(target);
+          if (!pin) {
+            pin = button('§' + rule.number, 'ics-pin', event => {
+              event.stopPropagation();
+              select(rule, true);
+            });
+            pin.setAttribute('aria-label', '说明 ' + rule.number + ' · ' + rule.title);
+            screen.append(pin);
+            rule.pins.set(target, pin);
+          }
+          // Convert the clipped anchor to the unscaled screen padding box.
+          const x = (point.right - bounds.left) * screen.offsetWidth / bounds.width - screen.clientLeft;
+          const y = (point.top - bounds.top) * screen.offsetHeight / bounds.height - screen.clientTop;
+          const left = Math.max(0, Math.min(x - 6, screen.clientWidth - pin.offsetWidth));
+          pin.style.left = left + screen.scrollLeft + 'px';
+          pin.style.top = Math.max(0, y - pin.offsetHeight + 3) + screen.scrollTop + 'px';
+        }
+        for (const [target, pin] of rule.pins) {
+          if (visible.has(target)) continue;
+          pin.remove();
+          rule.pins.delete(target);
+        }
+      }
+    }
+
+    function scheduleRefresh() {
+      if (!active || frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        refresh();
+      });
+    }
+
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'submit']) {
+      document.addEventListener(type, event => {
+        const node = event.target;
+        if (!active || !node.closest?.(screenSelector) || node.closest('.ics-pin')) return;
+        event.stopImmediatePropagation();
+        if (['mousedown', 'click', 'dblclick', 'submit'].includes(type)) event.preventDefault();
+      }, true);
+    }
+    document.addEventListener(activationEvent, event => {
+      if (event.detail !== 'spec') setActive(false);
+    });
+    document.addEventListener('compositionstart', event => { composingTarget = event.target; }, true);
+    document.addEventListener('compositionend', () => { composingTarget = null; }, true);
+    document.addEventListener('keydown', event => {
+      if (event.isComposing || event.keyCode === 229 || event.target === composingTarget) return;
+      if (active && event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        close();
+        return;
+      }
+      if (event.key.toLowerCase() !== 's' || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.repeat ||
+          event.target.closest?.('input, textarea, select, [contenteditable], [role="textbox"], [role="searchbox"], [role="combobox"]')) return;
+      event.preventDefault();
+      setActive(!active);
+    }, true);
+    document.addEventListener('scroll', scheduleRefresh, { capture: true, passive: true });
+    window.addEventListener('resize', scheduleRefresh);
+    return { refresh };
+  }
+
+  return { mount };
+})();
