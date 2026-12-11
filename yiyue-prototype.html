@@ -556,7 +556,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
 .ico-swatch { height: 23px; border: 1px solid color-mix(in srgb, currentColor 21%, transparent); border-radius: 6px; }
 
 :where([data-screen-id]) { position: relative; }
-[data-ics-active] .icr-pin, .ics-panel[hidden], .ics-status[hidden] { display: none !important; }
+[data-ics-active] .icr-pin, .ics-panel[hidden], .ics-list[hidden], .ics-status[hidden],
+.ics-list[hidden] ~ .ics-status, .ics-summary-text[hidden] { display: none !important; }
 .ics-pin {
   appearance: none;
   position: absolute;
@@ -614,7 +615,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
   text-align: start;
 }
 .ics-rule:hover, .ics-rule[aria-current], .ics-close:hover { background: color-mix(in srgb, var(--spec-mark, #d98d2d) 15%, transparent); }
-.ics-panel button:focus-visible { outline: 2px solid var(--spec-highlight, #ad651b); outline-offset: -2px; }
+.ics-panel :is(button, textarea):focus-visible { outline: 2px solid var(--spec-highlight, #ad651b); outline-offset: -2px; }
 .ics-number {
   align-self: start;
   display: grid;
@@ -631,6 +632,28 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
 .ics-rule-copy strong { font-size: 14px; }
 .ics-rule-copy small, .ics-status { color: var(--spec-muted, #626057); font-size: 12px; }
 .ics-status { margin: 0; padding: 8px 14px; border-top: 1px solid var(--spec-border, #d7d5cf); }
+.ics-summary-text {
+  flex: 1;
+  min-height: 0;
+  margin: 10px 14px;
+  padding: 8px 10px;
+  resize: none;
+  border: 1px solid var(--spec-border, #d7d5cf);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: 13px/1.6 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.ics-summary-footer { flex: none; padding: 8px 14px; border-top: 1px solid var(--spec-border, #d7d5cf); }
+.ics-summary-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.ics-summary-actions .icr-button { padding: 6px 10px; font-size: 13px; font-weight: 600; }
+.ics-summary-actions .ics-summary-toggle { border-color: transparent; background: transparent; color: inherit; }
+.ics-summary-actions .ics-summary-toggle:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.ics-summary-actions .ics-summary-copy { border-color: transparent; background: var(--spec-ink, #262622); color: var(--spec-surface, #fff); }
+.ics-summary-status { margin: 0; color: var(--spec-muted, #626057); font-size: 12px; }
+.ics-summary-status:not(:empty) { margin-bottom: 6px; }
 @media (max-width: 670px) {
   .ics-panel { top: auto; height: min(300px, 42dvh); }
 }
@@ -781,10 +804,10 @@ body:has([data-review-drawer][aria-expanded="true"]) .icw-toggle { display: none
       <button type="button" data-view-button="play" aria-pressed="false" aria-label="交互预览">预览</button>
     </div>
     <div class="cs-segment" role="group" aria-label="场景状态">
-      <button type="button" data-scenario-button="normal" aria-pressed="true">正常</button>
-      <button type="button" data-scenario-button="empty" aria-pressed="false">空态</button>
-      <button type="button" data-scenario-button="loading" aria-pressed="false">加载</button>
-      <button type="button" data-scenario-button="error" aria-pressed="false">错误</button>
+      <button type="button" data-scenario-button="normal" data-scenario-description="显示推荐文章和已有的收藏、阅读历史与关注。" aria-pressed="true">正常</button>
+      <button type="button" data-scenario-button="empty" data-scenario-description="推荐和个人列表为空。读者可以载入推荐，再通过阅读、收藏和关注建立记录。" aria-pressed="false">空态</button>
+      <button type="button" data-scenario-button="loading" data-scenario-description="推荐与个人阅读列表显示加载占位，等待内容就绪。" aria-pressed="false">加载</button>
+      <button type="button" data-scenario-button="error" data-scenario-description="显示加载失败提示，仍可切换页面。重试恢复推荐和原有阅读记录。" aria-pressed="false">错误</button>
     </div>
     <div data-review-tools role="group" aria-label="原型审阅"></div>
   </header>
@@ -2025,7 +2048,126 @@ window.PrototypeSpecs = (() => {
     return right > left && bottom > top ? { right, top } : null;
   }
 
-  function mount({ groups, locate, onToggle } = {}) {
+  function formatSummary({ title, description, sections = [], flows = [], scenarios = [], walkthrough = [] }, ruleGroups) {
+    const prose = value => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+    const section = (level, heading, body) => body && (heading ? `${level} ${heading}\n\n${body}` : body);
+    const pageTitles = new Map();
+    const modules = sections.map(group => {
+      const pages = (group.pages || []).flatMap(page => {
+        const name = prose(page.title);
+        if (!name) return [];
+        if (page.screen) pageTitles.set(page.screen, name);
+        return [`- ${name}`];
+      });
+      return section('###', prose(group.title), pages.join('\n'));
+    }).filter(Boolean);
+
+    const paths = flows.flatMap(flow => {
+      const from = pageTitles.get(flow.from?.screen);
+      const to = pageTitles.get(flow.to?.screen);
+      const trigger = prose(flow.label);
+      if (!from || !to) return [];
+      return [`- ${from}${trigger ? ` —(${trigger})→ ` : ' → '}${to}`];
+    });
+
+    const states = scenarios.flatMap(scenario => {
+      const name = prose(scenario.title);
+      const detail = prose(scenario.description);
+      return name ? [`- **${name}**${detail ? ' ' + detail : ''}`] : [];
+    });
+
+    const requirements = ruleGroups.map(group => {
+      const entries = group.rules.flatMap(rule => {
+        const name = prose(rule.title);
+        if (!name) return [];
+        const number = `${rule.number}. `;
+        const indent = ' '.repeat(number.length);
+        const detail = prose(rule.description);
+        const boundary = prose(rule.boundary);
+        const lines = [`${number}**${name}**`];
+        if (detail) lines.push(`${indent}- ${detail}`);
+        if (boundary) lines.push(`${indent}- **边界条件** ${boundary}`);
+        return [lines.join('\n')];
+      });
+      return section('###', prose(group.title), entries.join('\n'));
+    }).filter(Boolean);
+
+    const steps = walkthrough.flatMap((step, index) => {
+      const name = prose(step.title);
+      const point = prose(step.point);
+      return name ? [`${index + 1}. **${name}**${point ? ' · ' + point : ''}`] : [];
+    });
+
+    const name = prose(title);
+    return [
+      name && `# ${name}`, prose(description),
+      section('##', '模块与页面清单', modules.join('\n\n')),
+      section('##', '页面流转路径', paths.join('\n')),
+      section('##', '覆盖场景状态', states.join('\n')),
+      section('##', '核心业务与交互规则', requirements.join('\n\n')),
+      section('##', '评审演示路径', steps.join('\n'))
+    ].filter(Boolean).join('\n\n');
+  }
+
+  function mountSummary(panel, list, text) {
+    const preview = element('textarea', '', 'ics-summary-text');
+    preview.id = 'ics-summary-preview';
+    preview.readOnly = true;
+    preview.value = text;
+    preview.hidden = true;
+    preview.setAttribute('aria-label', '产品摘要 Markdown');
+    const footer = element('footer', '', 'ics-summary-footer');
+    const status = element('p', '', 'ics-summary-status');
+    status.setAttribute('role', 'status');
+    const actions = element('div', '', 'ics-summary-actions');
+    let copyRevision = 0;
+
+    const toggle = button('预览摘要', 'icr-button ics-summary-toggle', () => {
+      const show = preview.hidden;
+      clearFeedback();
+      setPreview(show);
+      (show ? preview : toggle).focus({ preventScroll: true });
+    });
+    toggle.setAttribute('aria-controls', preview.id);
+    toggle.setAttribute('aria-expanded', 'false');
+    actions.append(toggle, button('复制产品摘要', 'icr-button ics-summary-copy', async () => {
+      clearFeedback();
+      const request = copyRevision;
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        if (request !== copyRevision) return;
+        setPreview(true);
+        preview.focus({ preventScroll: true });
+        preview.select();
+        status.textContent = '已选中摘要，请手动复制。';
+        return;
+      }
+      if (request === copyRevision) status.textContent = '已复制产品摘要。';
+    }));
+    footer.append(status, actions);
+    list.after(preview);
+    panel.append(footer);
+
+    function setPreview(show) {
+      preview.hidden = !show;
+      list.hidden = show;
+      toggle.textContent = show ? '返回说明' : '预览摘要';
+      toggle.setAttribute('aria-expanded', String(show));
+    }
+
+    function clearFeedback() {
+      ++copyRevision;
+      status.textContent = '';
+    }
+
+    return function showRules() {
+      clearFeedback();
+      setPreview(false);
+    };
+  }
+
+  function mount({ groups, locate, onToggle, summary } = {}) {
     const tools = document.querySelector('[data-review-tools]');
     if (!tools || typeof locate !== 'function') throw new Error('Specs require data-review-tools and a locate callback.');
     const root = document.documentElement;
@@ -2055,7 +2197,9 @@ window.PrototypeSpecs = (() => {
     tools.insertBefore(toggle, tools.querySelector('[data-review-drawer]'));
 
     const rules = [];
+    const ruleGroups = [];
     for (const group of groups) {
+      const first = rules.length;
       const section = element('section');
       section.append(element('h3', group.title));
       for (const spec of group.rules) {
@@ -2068,7 +2212,10 @@ window.PrototypeSpecs = (() => {
         rules.push(rule);
       }
       list.append(section);
+      if (summary) ruleGroups.push({ title: group.title, rules: rules.slice(first) });
     }
+    const markdown = summary && formatSummary(summary, ruleGroups);
+    const showRules = markdown ? mountSummary(panel, list, markdown) : null;
 
     function clearSelection() {
       highlighted?.removeAttribute('data-ics-highlight');
@@ -2091,7 +2238,10 @@ window.PrototypeSpecs = (() => {
       toggle.setAttribute('aria-pressed', String(active));
       toggle.setAttribute('aria-expanded', String(active));
       panel.hidden = !active;
-      if (!active) clearSelection();
+      if (!active) {
+        clearSelection();
+        showRules?.();
+      }
       onToggle?.(active);
       refresh();
     }
@@ -2100,7 +2250,10 @@ window.PrototypeSpecs = (() => {
       if (!active) return;
       const serial = ++revision;
       clearSelection();
-      if (fromPin) rule.row.scrollIntoView({ block: 'nearest' });
+      if (fromPin) {
+        showRules?.();
+        rule.row.scrollIntoView({ block: 'nearest' });
+      }
       try {
         await locate(rule.screen, rule.target);
         if (!active || serial !== revision) return;
@@ -8689,17 +8842,38 @@ async function locateSpec(id, targetId) {
 }
 
 const stage = document.querySelector('#canvas-stage');
+const canvasGroups = [
+  { title: '内容浏览', pages: [
+    { screen: 'feed', title: '首页', frame: stage.querySelector('[data-screen-slot="feed"]') }
+  ] },
+  { title: '个人空间', pages: [
+    { screen: 'profile', title: '我的', frame: stage.querySelector('[data-screen-slot="profile"]') }
+  ] }
+];
+const flows = [
+  { id: 'open-profile', label: '点击「我的」',
+    from: { screen: 'feed', target: 'nav-icon-profile' },
+    to: { screen: 'profile', target: 'app-title' } },
+  { id: 'back-feed', label: '返回首页',
+    from: { screen: 'profile', target: 'nav-icon-feed' },
+    to: { screen: 'feed', target: 'app-title' } }
+];
+const walkthroughSteps = [
+  { screen: 'feed', scenario: 'normal', target: 'channel-0', title: '浏览频道与推荐',
+    point: '切换频道查看推荐，再从封面进入阅读。' },
+  { screen: 'feed', scenario: 'normal', article: 'walk', target: 'save-reader-walk', title: '阅读并收藏',
+    point: '用书签收藏文章，也可切换对「街巷观察」的关注。' },
+  { screen: 'profile', scenario: 'normal', profileTab: 'saved', target: 'tab-following', title: '核对收藏与关注',
+    point: '检查新收藏的文章，再切到「我的关注」核对来源。' },
+  { screen: 'profile', scenario: 'error', target: 'error-retry', title: '演示失败重试',
+    point: '点「重新加载」，检查原有收藏与关注是否恢复。' },
+  { screen: 'feed', scenario: 'normal', target: 'featured-open', title: '回到首页',
+    point: '回到推荐流，检查封面旁的书签并继续浏览。' }
+];
 canvasNav = PrototypeCanvasNav.mount({
   stage,
   container: document.querySelector('[data-canvas-nav]'),
-  groups: [
-    { title: '内容浏览', pages: [
-      { screen: 'feed', title: '首页', frame: stage.querySelector('[data-screen-slot="feed"]') }
-    ] },
-    { title: '个人空间', pages: [
-      { screen: 'profile', title: '我的', frame: stage.querySelector('[data-screen-slot="profile"]') }
-    ] }
-  ],
+  groups: canvasGroups,
   locate: id => canvas.locate(id, { fitScreen: true }),
   locateGroup: bounds => canvas.fitToBounds(bounds, 1)
 });
@@ -8710,6 +8884,17 @@ specs = PrototypeSpecs.mount({
   onToggle() {
     PrototypePreviewHints.clear();
     canvas.layoutReview();
+  },
+  summary: {
+    title: document.querySelector('.cs-brand').textContent,
+    description: '聚合中文文章推荐，支持浏览、搜索和阅读文章，以及管理收藏、阅读历史与关注来源。',
+    sections: canvasGroups,
+    flows,
+    scenarios: Array.from(document.querySelectorAll('[data-scenario-button]'), button => ({
+      title: button.textContent,
+      description: button.dataset.scenarioDescription
+    })),
+    walkthrough: walkthroughSteps
   },
   groups: [
     { screen: 'feed', title: '首页', rules: [
@@ -8745,31 +8930,13 @@ specs = PrototypeSpecs.mount({
 flowLayer = PrototypeFlows.mount({
   stage,
   svg: document.querySelector('#flow-svg'),
-  flows: [
-    { id: 'open-profile', label: '点击「我的」',
-      from: { screen: 'feed', target: 'nav-icon-profile' },
-      to: { screen: 'profile', target: 'app-title' } },
-    { id: 'back-feed', label: '返回首页',
-      from: { screen: 'profile', target: 'nav-icon-feed' },
-      to: { screen: 'feed', target: 'app-title' } }
-  ],
+  flows,
   locate: ({ bounds }) => canvas.fitToBounds(bounds)
 });
 walkthrough = PrototypeWalkthrough.mount({
   tools: document.querySelector('[data-walkthrough-tools]'),
   scope: document.querySelector('.canvas-shell'),
-  steps: [
-    { screen: 'feed', scenario: 'normal', target: 'channel-0', title: '浏览频道与推荐',
-      point: '切换频道查看推荐，再从封面进入阅读。' },
-    { screen: 'feed', scenario: 'normal', article: 'walk', target: 'save-reader-walk', title: '阅读并收藏',
-      point: '用书签收藏文章，也可切换对「街巷观察」的关注。' },
-    { screen: 'profile', scenario: 'normal', profileTab: 'saved', target: 'tab-following', title: '核对收藏与关注',
-      point: '检查新收藏的文章，再切到「我的关注」核对来源。' },
-    { screen: 'profile', scenario: 'error', target: 'error-retry', title: '演示失败重试',
-      point: '点「重新加载」，检查原有收藏与关注是否恢复。' },
-    { screen: 'feed', scenario: 'normal', target: 'featured-open', title: '回到首页',
-      point: '回到推荐流，检查封面旁的书签并继续浏览。' }
-  ],
+  steps: walkthroughSteps,
   prepare({ screen, scenario, target, article, profileTab }) {
     PrototypePreviewHints.clear();
     canvas.setScenario(scenario);

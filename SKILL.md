@@ -1,6 +1,6 @@
 ---
 name: infinite-canvas-prototype
-description: Build or iterate on single-file interactive HTML product prototypes with a grouped canvas, page directory, clickable flows, visual overviews, guided Play demos, scenarios, requirements, copy editing, and persistent review notes.
+description: Build or iterate on single-file interactive HTML product prototypes with a grouped canvas, page directory, clickable flows, visual overviews, guided Play demos, scenarios, requirements, product summaries, copy editing, and persistent review notes.
 ---
 
 # Infinite Canvas Interactive Prototype Skill（无限画布交互原型技能）
@@ -46,23 +46,24 @@ Include these six layers in a single `.html` file. Inline styles, scripts, and a
    - **批注记录** provides positioning, editing, resolving, reopening, and removing. **历史** retains the original descriptions, revisions, state changes, and direct edits with timestamps. Deleted notes remain in history. History and current notes load from browser storage and survive switching modes, scenarios, and reopening the same page.
    - Keep export actions in a fixed drawer footer below the scrollable list. **预览导出** shows the exact Markdown text for checking or manual copying. **复制给 AI** is the primary action and copies open notes and text edits with their screen and DOM target. The history tab previews and copies the full history.
 
+   ```markdown
+   ## UI Prototype Annotations (For AI Coding Agent)
+   File: prototype.html
+
+   ### #1 · screen-auth
+   - Selector: AuthScreen > button.btn-login-primary
+   - Element: login-primary
+   - Feedback: 将登录按钮文案改为「继续登录」，让用户知道下一步会进入登录流程。
+
+   ### Direct Edit Log (Sync to Source)
+   screen-home · 直接编辑 · WorkspaceHome > h2.board-title
+   文案：旧标题 → 新标题
+   ```
+
 6. **Requirements Mode — Shortcut `S`（需求说明）**
    - Declare static product intent, business rules, interaction triggers, and field or boundary cases. Give rules real DOM targets. Show them in a screen-grouped drawer and use numbered `§` badges to distinguish them from feedback pins.
    - Treat **说明** as mutually exclusive with **编辑** and **批注**. The current drawer closes when switching to the other review mode. While **说明** is active, screen clicks are reserved for inspection. A rule or badge click locates and highlights the target in Canvas or Play.
-
-```markdown
-## UI Prototype Annotations (For AI Coding Agent)
-File: prototype.html
-
-### #1 · screen-auth
-- Selector: AuthScreen > button.btn-login-primary
-- Element: login-primary
-- Feedback: 将登录按钮文案改为「继续登录」，让用户知道下一步会进入登录流程。
-
-### Direct Edit Log (Sync to Source)
-screen-home · 直接编辑 · WorkspaceHome > h2.board-title
-文案：旧标题 → 新标题
-```
+   - With product summary data, add **预览摘要** and **复制产品摘要** to the fixed drawer footer below the scrolling rules. The preview is read-only Markdown for product and engineering teams to paste into requirements or review notes. The copy action uses the same text and confirms success in the drawer. If clipboard access fails, open the preview, select its text, and prompt the reader to copy it manually.
 
 ### Wire the Flow Component into the HTML（接入流程连线）
 
@@ -121,6 +122,25 @@ Inline [review.css](assets/review.css) in a `<style>` and [review.js](assets/rev
 
 - Inline [specs.css](assets/specs.css) and [specs.js](assets/specs.js) along with the current [review.js](assets/review.js). The toolbar uses `[data-review-tools]` and the existing review button styles. The current review component also runs on prototypes that only use **编辑** and **批注**.
 - Call `const specs = PrototypeSpecs.mount({ groups, locate })`. Each group has `screen` (its `data-screen-id`), `title`, and `rules`. Each rule has `target` (its `data-proto-el`), `title`, `description`, and `boundary`. Keep rule text specific to the behavior a reviewer needs to verify.
+- To enable the footer, pass an optional `summary` on the same mount call. Use the product `title` and an optional one-sentence `description`. The rule groups and numbering come from `groups`.
+
+```js
+const specs = PrototypeSpecs.mount({
+  groups: specGroups,
+  locate,
+  summary: {
+    title: productName,
+    description: productDescription,
+    sections: canvasGroups,
+    flows,
+    scenarios,
+    walkthrough: walkthroughSteps
+  }
+});
+```
+
+- Reuse the canvas directory groups for `sections`, the connector declarations for `flows`, and the Play steps for `walkthrough`. The summary resolves flow endpoints to page titles from `sections` and skips routes whose endpoints lack a title. Each `scenarios` entry has a `title` and an optional `description`. Omitted and empty sections are skipped. Omit `summary` for the rules-only drawer.
+- The summary reads product names, triggers, scenario descriptions, rule text, and demo points. Keep CSS, Tailwind configuration, hex values, design tokens, DOM selectors, target IDs, and frontend code out of these business text fields.
 - Reuse the host's asynchronous `locate(screenId, targetId)`. Resolve after switching to the target screen and bringing the element into view. The host can reveal a scenario-specific element when the rule is selected. The drawer keeps rules readable when a target is absent. Call `specs.refresh()` after view, scenario, or screen DOM changes. Use the optional `onToggle(active)` callback when the host needs to reposition the canvas or Play screen around the drawer.
 - Exclude `[data-ics-active] [data-screen-id]` and `.ics-pin` from canvas gesture capture. Use `--review-panel-bottom` to clear any floating host toolbar. Check that `S` leaves text inputs and IME composition alone and that switching to **编辑** or **批注** closes the spec drawer.
 

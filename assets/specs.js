@@ -42,7 +42,126 @@ window.PrototypeSpecs = (() => {
     return right > left && bottom > top ? { right, top } : null;
   }
 
-  function mount({ groups, locate, onToggle } = {}) {
+  function formatSummary({ title, description, sections = [], flows = [], scenarios = [], walkthrough = [] }, ruleGroups) {
+    const prose = value => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+    const section = (level, heading, body) => body && (heading ? `${level} ${heading}\n\n${body}` : body);
+    const pageTitles = new Map();
+    const modules = sections.map(group => {
+      const pages = (group.pages || []).flatMap(page => {
+        const name = prose(page.title);
+        if (!name) return [];
+        if (page.screen) pageTitles.set(page.screen, name);
+        return [`- ${name}`];
+      });
+      return section('###', prose(group.title), pages.join('\n'));
+    }).filter(Boolean);
+
+    const paths = flows.flatMap(flow => {
+      const from = pageTitles.get(flow.from?.screen);
+      const to = pageTitles.get(flow.to?.screen);
+      const trigger = prose(flow.label);
+      if (!from || !to) return [];
+      return [`- ${from}${trigger ? ` —(${trigger})→ ` : ' → '}${to}`];
+    });
+
+    const states = scenarios.flatMap(scenario => {
+      const name = prose(scenario.title);
+      const detail = prose(scenario.description);
+      return name ? [`- **${name}**${detail ? ' ' + detail : ''}`] : [];
+    });
+
+    const requirements = ruleGroups.map(group => {
+      const entries = group.rules.flatMap(rule => {
+        const name = prose(rule.title);
+        if (!name) return [];
+        const number = `${rule.number}. `;
+        const indent = ' '.repeat(number.length);
+        const detail = prose(rule.description);
+        const boundary = prose(rule.boundary);
+        const lines = [`${number}**${name}**`];
+        if (detail) lines.push(`${indent}- ${detail}`);
+        if (boundary) lines.push(`${indent}- **边界条件** ${boundary}`);
+        return [lines.join('\n')];
+      });
+      return section('###', prose(group.title), entries.join('\n'));
+    }).filter(Boolean);
+
+    const steps = walkthrough.flatMap((step, index) => {
+      const name = prose(step.title);
+      const point = prose(step.point);
+      return name ? [`${index + 1}. **${name}**${point ? ' · ' + point : ''}`] : [];
+    });
+
+    const name = prose(title);
+    return [
+      name && `# ${name}`, prose(description),
+      section('##', '模块与页面清单', modules.join('\n\n')),
+      section('##', '页面流转路径', paths.join('\n')),
+      section('##', '覆盖场景状态', states.join('\n')),
+      section('##', '核心业务与交互规则', requirements.join('\n\n')),
+      section('##', '评审演示路径', steps.join('\n'))
+    ].filter(Boolean).join('\n\n');
+  }
+
+  function mountSummary(panel, list, text) {
+    const preview = element('textarea', '', 'ics-summary-text');
+    preview.id = 'ics-summary-preview';
+    preview.readOnly = true;
+    preview.value = text;
+    preview.hidden = true;
+    preview.setAttribute('aria-label', '产品摘要 Markdown');
+    const footer = element('footer', '', 'ics-summary-footer');
+    const status = element('p', '', 'ics-summary-status');
+    status.setAttribute('role', 'status');
+    const actions = element('div', '', 'ics-summary-actions');
+    let copyRevision = 0;
+
+    const toggle = button('预览摘要', 'icr-button ics-summary-toggle', () => {
+      const show = preview.hidden;
+      clearFeedback();
+      setPreview(show);
+      (show ? preview : toggle).focus({ preventScroll: true });
+    });
+    toggle.setAttribute('aria-controls', preview.id);
+    toggle.setAttribute('aria-expanded', 'false');
+    actions.append(toggle, button('复制产品摘要', 'icr-button ics-summary-copy', async () => {
+      clearFeedback();
+      const request = copyRevision;
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        if (request !== copyRevision) return;
+        setPreview(true);
+        preview.focus({ preventScroll: true });
+        preview.select();
+        status.textContent = '已选中摘要，请手动复制。';
+        return;
+      }
+      if (request === copyRevision) status.textContent = '已复制产品摘要。';
+    }));
+    footer.append(status, actions);
+    list.after(preview);
+    panel.append(footer);
+
+    function setPreview(show) {
+      preview.hidden = !show;
+      list.hidden = show;
+      toggle.textContent = show ? '返回说明' : '预览摘要';
+      toggle.setAttribute('aria-expanded', String(show));
+    }
+
+    function clearFeedback() {
+      ++copyRevision;
+      status.textContent = '';
+    }
+
+    return function showRules() {
+      clearFeedback();
+      setPreview(false);
+    };
+  }
+
+  function mount({ groups, locate, onToggle, summary } = {}) {
     const tools = document.querySelector('[data-review-tools]');
     if (!tools || typeof locate !== 'function') throw new Error('Specs require data-review-tools and a locate callback.');
     const root = document.documentElement;
@@ -72,7 +191,9 @@ window.PrototypeSpecs = (() => {
     tools.insertBefore(toggle, tools.querySelector('[data-review-drawer]'));
 
     const rules = [];
+    const ruleGroups = [];
     for (const group of groups) {
+      const first = rules.length;
       const section = element('section');
       section.append(element('h3', group.title));
       for (const spec of group.rules) {
@@ -85,7 +206,10 @@ window.PrototypeSpecs = (() => {
         rules.push(rule);
       }
       list.append(section);
+      if (summary) ruleGroups.push({ title: group.title, rules: rules.slice(first) });
     }
+    const markdown = summary && formatSummary(summary, ruleGroups);
+    const showRules = markdown ? mountSummary(panel, list, markdown) : null;
 
     function clearSelection() {
       highlighted?.removeAttribute('data-ics-highlight');
@@ -108,7 +232,10 @@ window.PrototypeSpecs = (() => {
       toggle.setAttribute('aria-pressed', String(active));
       toggle.setAttribute('aria-expanded', String(active));
       panel.hidden = !active;
-      if (!active) clearSelection();
+      if (!active) {
+        clearSelection();
+        showRules?.();
+      }
       onToggle?.(active);
       refresh();
     }
@@ -117,7 +244,10 @@ window.PrototypeSpecs = (() => {
       if (!active) return;
       const serial = ++revision;
       clearSelection();
-      if (fromPin) rule.row.scrollIntoView({ block: 'nearest' });
+      if (fromPin) {
+        showRules?.();
+        rule.row.scrollIntoView({ block: 'nearest' });
+      }
       try {
         await locate(rule.screen, rule.target);
         if (!active || serial !== revision) return;

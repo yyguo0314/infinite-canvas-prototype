@@ -1,5 +1,6 @@
 :where([data-screen-id]) { position: relative; }
-[data-ics-active] .icr-pin, .ics-panel[hidden], .ics-status[hidden] { display: none !important; }
+[data-ics-active] .icr-pin, .ics-panel[hidden], .ics-list[hidden], .ics-status[hidden],
+.ics-list[hidden] ~ .ics-status, .ics-summary-text[hidden] { display: none !important; }
 .ics-pin {
   appearance: none;
   position: absolute;
@@ -57,7 +58,7 @@
   text-align: start;
 }
 .ics-rule:hover, .ics-rule[aria-current], .ics-close:hover { background: color-mix(in srgb, var(--spec-mark, #d98d2d) 15%, transparent); }
-.ics-panel button:focus-visible { outline: 2px solid var(--spec-highlight, #ad651b); outline-offset: -2px; }
+.ics-panel :is(button, textarea):focus-visible { outline: 2px solid var(--spec-highlight, #ad651b); outline-offset: -2px; }
 .ics-number {
   align-self: start;
   display: grid;
@@ -74,6 +75,28 @@
 .ics-rule-copy strong { font-size: 14px; }
 .ics-rule-copy small, .ics-status { color: var(--spec-muted, #626057); font-size: 12px; }
 .ics-status { margin: 0; padding: 8px 14px; border-top: 1px solid var(--spec-border, #d7d5cf); }
+.ics-summary-text {
+  flex: 1;
+  min-height: 0;
+  margin: 10px 14px;
+  padding: 8px 10px;
+  resize: none;
+  border: 1px solid var(--spec-border, #d7d5cf);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: 13px/1.6 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.ics-summary-footer { flex: none; padding: 8px 14px; border-top: 1px solid var(--spec-border, #d7d5cf); }
+.ics-summary-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.ics-summary-actions .icr-button { padding: 6px 10px; font-size: 13px; font-weight: 600; }
+.ics-summary-actions .ics-summary-toggle { border-color: transparent; background: transparent; color: inherit; }
+.ics-summary-actions .ics-summary-toggle:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.ics-summary-actions .ics-summary-copy { border-color: transparent; background: var(--spec-ink, #262622); color: var(--spec-surface, #fff); }
+.ics-summary-status { margin: 0; color: var(--spec-muted, #626057); font-size: 12px; }
+.ics-summary-status:not(:empty) { margin-bottom: 6px; }
 @media (max-width: 670px) {
   .ics-panel { top: auto; height: min(300px, 42dvh); }
 }
