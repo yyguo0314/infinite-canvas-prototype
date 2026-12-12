@@ -7,9 +7,15 @@ window.PrototypeStyleOverview = (() => {
     return node;
   }
 
-  function section(title, body) {
+  function heading(tag, zh, en) {
+    const node = element(tag, zh);
+    window.PrototypePreferences?.bind(node, zh, en);
+    return node;
+  }
+
+  function section(zh, en, body) {
     const group = element('div', '', 'ico-section');
-    group.append(element('h3', title), body);
+    group.append(heading('h3', zh, en), body);
     return group;
   }
 
@@ -25,8 +31,8 @@ window.PrototypeStyleOverview = (() => {
       item.append(swatch, label);
       palette.append(item);
     }
-    card.append(element('summary', '视觉概览'), section('色板', palette),
-      section('字体层级', typography), section('控件样张', controls));
+    card.append(heading('summary', '视觉概览', 'Style overview'), section('色板', 'Palette', palette),
+      section('字体层级', 'Typography', typography), section('控件样张', 'Controls', controls));
     container.append(card);
     return card;
   }

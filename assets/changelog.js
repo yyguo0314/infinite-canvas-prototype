@@ -1,11 +1,16 @@
 // Inline this file once, after the prototype's markup.
 window.PrototypeChangelog = (() => {
   const activationEvent = 'prototype:review-activate';
-  const kinds = { added: '新增', changed: '调整', removed: '移除' };
+  const kinds = { added: ['新增', 'Added'], changed: ['调整', 'Changed'], removed: ['移除', 'Removed'] };
+  const bind = window.PrototypePreferences?.bind ?? ((node, zh, en, attribute) => {
+    if (attribute) node.setAttribute(attribute, zh);
+    else node.textContent = zh;
+  });
 
   function element(tag, text, className) {
     const node = document.createElement(tag);
-    if (text) node.textContent = text;
+    if (Array.isArray(text)) bind(node, ...text);
+    else if (text) node.textContent = text;
     if (className) node.className = className;
     return node;
   }
@@ -54,11 +59,11 @@ window.PrototypeChangelog = (() => {
     const root = document.documentElement;
     const panel = element('aside', '', 'icc-panel');
     panel.id = 'icc-panel';
-    panel.setAttribute('aria-label', '本轮变更');
+    bind(panel, '本轮变更', 'Changes', 'aria-label');
     panel.hidden = true;
     const header = element('header');
-    header.append(element('h2', '本轮变更'), element('span', [version, updatedAt].filter(Boolean).join(' · ')),
-      button('关闭', 'icc-close', close));
+    header.append(element('h2', ['本轮变更', 'Changes']), element('span', [version, updatedAt].filter(Boolean).join(' · ')),
+      button(['关闭', 'Close'], 'icc-close', close));
     const filters = element('div', '', 'icc-filters');
     const list = element('div', '', 'icc-list');
     const status = element('p', '', 'icc-status');
@@ -67,11 +72,11 @@ window.PrototypeChangelog = (() => {
     document.body.append(panel);
 
     let active = false, composing = false, selection, highlighted, revision = 0, frame = 0;
-    const toggle = button('变更', 'icr-button icc-toggle', () => setActive(!active));
+    const toggle = button('', 'icr-button icc-toggle', () => setActive(!active));
     const hint = element('kbd', 'C');
     hint.setAttribute('aria-hidden', 'true');
-    toggle.append(' ', hint);
-    toggle.title = '本轮变更 (C)';
+    toggle.append(element('span', ['变更', 'Changes']), ' ', hint);
+    bind(toggle, '本轮变更 (C)', 'Changes (C)', 'title');
     toggle.setAttribute('aria-pressed', 'false');
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-keyshortcuts', 'C');
@@ -83,30 +88,31 @@ window.PrototypeChangelog = (() => {
       const row = button('', 'icc-item', () => select(entry));
       row.dataset.kind = item.kind;
       const heading = element('strong', item.title);
-      const tag = element('span', number + ' ' + kinds[item.kind], 'icc-kind');
+      const labels = Object.hasOwn(kinds, item.kind) ? kinds[item.kind].map(label => number + ' ' + label) : number;
+      const tag = element('span', labels, 'icc-kind');
       heading.prepend(tag);
       row.append(heading, element('span', item.summary));
-      if (item.reason) row.append(element('small', '原因 · ' + item.reason));
+      if (item.reason) row.append(element('small', ['原因 · ' + item.reason, 'Reason · ' + item.reason]));
       list.append(row);
       const entry = { ...item, row, number, pins: new Map() };
       return entry;
     });
-    for (const [kind, label] of Object.entries({ all: '全部', ...kinds })) {
+    for (const [kind, labels] of Object.entries({ all: ['全部', 'All'], ...kinds })) {
       const count = kind === 'all' ? entries.length : entries.filter(entry => entry.kind === kind).length;
       if (!count && kind !== 'all') continue;
-      const tab = button(label + ' ' + count, 'icc-filter', () => filter(kind));
+      const tab = button(labels.map(label => label + ' ' + count), 'icc-filter', () => filter(kind));
       tab.dataset.kind = kind;
       tab.setAttribute('aria-pressed', String(kind === 'all'));
       filters.append(tab);
     }
-    if (!entries.length) list.append(element('p', '本轮暂无变更。'));
+    if (!entries.length) list.append(element('p', ['本轮暂无变更。', 'No changes yet.']));
 
     function clearSelection() {
       ++revision;
       highlighted?.removeAttribute('data-icc-highlight');
       list.querySelector('[aria-current]')?.removeAttribute('aria-current');
       highlighted = selection = null;
-      status.textContent = '';
+      bind(status, '', '');
     }
 
     function filter(kind) {
@@ -142,7 +148,7 @@ window.PrototypeChangelog = (() => {
       entry.row.setAttribute('aria-current', 'true');
       if (fromPin) entry.row.scrollIntoView({ block: 'nearest' });
       if (entry.kind === 'removed') {
-        status.textContent = '此项已移除，页面上不再显示。';
+        bind(status, '此项已移除，页面上不再显示。', 'This item has been removed from the page.');
         return;
       }
       try {
@@ -151,7 +157,7 @@ window.PrototypeChangelog = (() => {
         selection = entry;
         refresh();
       } catch {
-        if (serial === revision) status.textContent = '暂时无法定位，请重试。';
+        if (serial === revision) bind(status, '暂时无法定位，请重试。', 'Could not locate the element. Try again.');
       }
     }
 
@@ -171,7 +177,8 @@ window.PrototypeChangelog = (() => {
                 event.stopPropagation();
                 select(entry, true);
               });
-              pin.setAttribute('aria-label', '变更 ' + entry.number + ' · ' + entry.title);
+              const label = entry.number + ' · ' + entry.title;
+              bind(pin, '变更 ' + label, 'Change ' + label, 'aria-label');
               screen.append(pin);
               entry.pins.set(target, pin);
             }
@@ -195,7 +202,8 @@ window.PrototypeChangelog = (() => {
       highlighted?.removeAttribute('data-icc-highlight');
       highlighted = target;
       highlighted?.setAttribute('data-icc-highlight', '');
-      status.textContent = highlighted ? '' : '当前场景未显示此处，可切换场景查看。';
+      if (highlighted) bind(status, '', '');
+      else bind(status, '当前场景未显示此处，可切换场景查看。', 'Switch scenarios to see this item.');
     }
 
     function scheduleRefresh() {

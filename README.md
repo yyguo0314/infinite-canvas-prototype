@@ -29,6 +29,7 @@
 ## Features
 
 - **Infinite Canvas** — Pan and zoom on a dot grid, browse grouped screens in the floating **Page Directory**, and collapse the **Style Overview** card. Use the **Flow Filter** to focus on one business flow. Other connectors fade in place. Click a line or label to highlight both endpoints.
+- **Theme and language** — Open Settings at the top right in Canvas or Play. Choose Light, Dark or System and Simplified Chinese, English or System. Both settings start on System and are saved independently. The first supported browser language wins, with English as the fallback. Product designs, authored text and notes stay intact.
 - **Interactive Play Mode** — Screens share in-memory state. Use the **Viewport Switcher** to compare text wrapping and control spacing at different phone sizes or web breakpoints. The screen reflows at the selected size and scales to fit. Canvas screens and connectors stay in place. Click a static area to highlight available controls or start a guided **Walkthrough**.
 - **Scenario Switcher** — Switch between **Normal**, **Empty**, **Loading**, and retryable **Error** states, or add product-specific scenarios.
 - **Mutually exclusive review modes**
@@ -77,7 +78,11 @@ git clone https://github.com/yyguo0314/infinite-canvas-prototype.git ~/.codex/sk
 For a new prototype, place each placeholder on its own line inside a dedicated `<style>` or `<script>` tag. The first run expands empty placeholders and adds the matching `@end-inline` markers.
 
 ```html
+<script>
+// @inline:assets/preferences.js
+</script>
 <style>
+/* @inline:assets/preferences.css */
 /* @inline:assets/flows.css */
 /* @inline:assets/viewport-switcher.css */
 /* @inline:assets/review.css */
@@ -92,6 +97,8 @@ For a new prototype, place each placeholder on its own line inside a dedicated `
 // @inline:assets/changelog.js
 </script>
 ```
+
+Place the preferences script in the document head and the other scripts after the markup. Follow the [theme and language guide](SKILL.md#theme-and-language主题和语言) to add the settings slot, bind toolbar labels and call `PrototypePreferences.mount()`. Existing prototypes need these wiring steps, too.
 
 Replace `prototype.html` with the path to your prototype. Run the sync command for your workflow, then use `--check` on the file you plan to share. This read-only check exits with a nonzero status if a block is stale or a marker is invalid.
 
@@ -114,7 +121,7 @@ node scripts/inline-assets.mjs --check review.html
 | `S` | Toggle **Requirements (Specs)** mode and product summary drawer |
 | `C` | Toggle **Changelog** highlight mode (`Cmd+C` / `Ctrl+C` are never intercepted) |
 | `←` / `→` | Move between steps while Play **Walkthrough** is active |
-| `Esc` | Discard the current text or note draft first. With no draft, close the active drawer, review mode, directory, or walkthrough and return focus to its button. |
+| `Esc` | Close Settings first if open, then discard the current text or note draft on the next press. With no draft, close the active drawer, review mode, directory, or walkthrough and return focus to its button. |
 
 ## Preparing a release
 
@@ -139,6 +146,7 @@ The [release workflow](.github/workflows/release.yml) validates changes on `main
 │   └── inline-assets.mjs     # Zero-dependency single-file HTML asset bundler & checker
 ├── assets/                   # Reusable zero-dependency CSS/JS modules
 │   ├── icon.svg              # Skill icon
+│   ├── preferences.{js,css} # Theme and language settings
 │   ├── canvas-nav.{js,css}   # Canvas sections & page directory
 │   ├── flows.{js,css}        # Bidirectional flow connectors & endpoint focus
 │   ├── style-overview.{js,css} # Collapsible visual overview card
@@ -148,7 +156,7 @@ The [release workflow](.github/workflows/release.yml) validates changes on `main
 │   ├── review.{js,css}       # Copy editing (E) & persistent DOM annotations (A)
 │   ├── specs.{js,css}        # Requirements mode (S) & product summary export
 │   └── changelog.{js,css}    # Iteration change highlights (C)
-└── docs/                     # README video and animated preview
+└── docs/                     # Walkthrough, animated preview and decision records
 ```
 
 For full authoring and wiring conventions, see [`SKILL.md`](SKILL.md).

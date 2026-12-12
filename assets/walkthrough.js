@@ -8,10 +8,9 @@ window.PrototypeWalkthrough = (() => {
     return node;
   }
 
-  function button(label, action, className = 'icw-button') {
+  function button(action, className = 'icw-button') {
     const node = element('button', className);
     node.type = 'button';
-    node.textContent = label;
     node.addEventListener('click', action);
     return node;
   }
@@ -20,10 +19,9 @@ window.PrototypeWalkthrough = (() => {
     const panel = element('aside', 'icw-panel');
     panel.id = 'icw-panel';
     panel.hidden = true;
-    panel.setAttribute('aria-label', '流程导览');
-    let index = -1, pending, highlighted, composingTarget;
+    let index = -1, pending, highlighted, composingTarget, failed = false;
 
-    const toggle = button('流程导览', () => {
+    const toggle = button(() => {
       if (index >= 0) stop(true);
       else {
         document.dispatchEvent(new CustomEvent('prototype:review-activate', { detail: 'walkthrough' }));
@@ -47,12 +45,25 @@ window.PrototypeWalkthrough = (() => {
     copy.append(heading, point);
 
     const actions = element('div', 'icw-actions');
-    const previous = button('上一步', () => select(index - 1));
-    const next = button('下一步', () => select(index + 1));
-    const exit = button('退出', () => stop(true));
+    const previous = button(() => select(index - 1));
+    const next = button(() => select(index + 1));
+    const exit = button(() => stop(true));
     actions.append(previous, next, exit);
     panel.append(copy, actions);
     scope.append(panel);
+
+    const t = window.PrototypePreferences?.t ?? (zh => zh);
+    function updateLabels() {
+      panel.setAttribute('aria-label', t('流程导览', 'Walkthrough'));
+      toggle.textContent = t('流程导览', 'Guide');
+      previous.textContent = t('上一步', 'Previous');
+      next.textContent = t('下一步', 'Next');
+      exit.textContent = t('退出', 'Exit');
+      if (failed) point.textContent = t('暂时无法打开这一步。', 'Could not open this step.');
+      if (!panel.hidden) onLayout?.();
+    }
+    updateLabels();
+    document.addEventListener('prototype:languagechange', updateLabels);
 
     function highlight(node) {
       if (node === highlighted) return;
@@ -76,6 +87,7 @@ window.PrototypeWalkthrough = (() => {
       pending?.abort();
       const request = pending = new AbortController();
       index = stepIndex;
+      failed = false;
       const step = steps[index];
       highlight(null);
       progress.textContent = `${index + 1} / ${steps.length}`;
@@ -94,8 +106,8 @@ window.PrototypeWalkthrough = (() => {
       } catch {
         if (request.signal.aborted) return;
         pending = null;
-        point.textContent = '暂时无法打开这一步。';
-        onLayout?.();
+        failed = true;
+        updateLabels();
       }
     }
 
@@ -124,6 +136,7 @@ window.PrototypeWalkthrough = (() => {
     document.addEventListener('keydown', event => {
       if (index < 0 || event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
           event.target === composingTarget || event.target.closest?.(typing) ||
+          (event.key !== 'Escape' && event.target.closest?.('[data-preferences]')) ||
           event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return;
       if (!['ArrowLeft', 'ArrowRight', 'Escape'].includes(event.key)) return;
       event.preventDefault();

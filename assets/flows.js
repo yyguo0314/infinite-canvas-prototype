@@ -142,6 +142,10 @@ window.PrototypeFlows = (() => {
     if (!stage?.contains(svg) || typeof locate !== 'function') {
       throw new Error('Flows require an SVG inside the canvas stage and a locate callback.');
     }
+    const bind = window.PrototypePreferences?.bind ?? ((node, zh, en, attr) => {
+      if (attr) node.setAttribute(attr, zh);
+      else node.textContent = zh;
+    });
     const arrow = 'icf-arrow-' + ++sequence;
     const defs = svgElement('defs');
     const marker = svgElement('marker', {
@@ -152,7 +156,7 @@ window.PrototypeFlows = (() => {
     defs.append(marker);
     svg.classList.add('icf-flow-layer');
     svg.setAttribute('role', 'group');
-    svg.setAttribute('aria-label', '流程连线');
+    bind(svg, '流程连线', 'Flow connectors', 'aria-label');
     svg.replaceChildren(defs);
 
     let focused = [], clearTimer, revision = 0, frame = 0, filter = null;
@@ -161,7 +165,8 @@ window.PrototypeFlows = (() => {
       const groupName = typeof flow.group === 'string' ? flow.group.trim() : '';
       if (groupName) groups.add(groupName);
       const labelText = flow.label || flow.from.screen + ' → ' + flow.to.screen;
-      const group = svgElement('g', { 'data-flow-id': flow.id, role: 'button', tabindex: '0', 'aria-label': '定位连线两端：' + labelText });
+      const group = svgElement('g', { 'data-flow-id': flow.id, role: 'button', tabindex: '0' });
+      bind(group, '定位连线两端：' + labelText, 'Show both ends of ' + labelText, 'aria-label');
       const line = svgElement('path', { class: 'icf-flow-line', 'marker-end': 'url(#' + arrow + ')' });
       const hit = svgElement('path', { class: 'icf-flow-hit' });
       const label = svgElement('g', { class: 'icf-flow-label', 'data-flow-label': flow.id, 'aria-hidden': 'true' });
@@ -198,11 +203,12 @@ window.PrototypeFlows = (() => {
     if (bar) {
       bar.classList.add('icf-filter');
       bar.setAttribute('role', 'group');
-      bar.setAttribute('aria-label', '流程筛选');
+      bind(bar, '流程筛选', 'Filter flows', 'aria-label');
       for (const name of [null, ...groups]) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.textContent = name ?? '全部';
+        if (name === null) bind(button, '全部', 'All');
+        else button.textContent = name;
         button.setAttribute('aria-pressed', String(name === filter));
         button.addEventListener('click', () => setFilter(name));
         buttons.set(name, button);
@@ -338,6 +344,7 @@ window.PrototypeFlows = (() => {
       });
     }
     window.addEventListener('resize', scheduleRefresh);
+    document.addEventListener('prototype:languagechange', scheduleRefresh);
     stage.addEventListener('scroll', scheduleRefresh, { capture: true, passive: true });
     new ResizeObserver(scheduleRefresh).observe(stage);
     refresh();

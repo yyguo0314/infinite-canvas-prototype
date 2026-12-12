@@ -1,0 +1,145 @@
+/* Only tool surfaces consume these colors. Screens and style samples own their palette. */
+:root[data-ic-theme="light"] {
+  --ic-scheme: light;
+  --ic-canvas: #eff2ed;
+  --ic-grid: #c8cfc5;
+  --ic-surface: #ffffff;
+  --ic-border: #d4dcd1;
+  --ic-ink: #202a21;
+  --ic-muted: #536152;
+  --ic-track: #edf1eb;
+  --ic-hover: #e3ebdf;
+  --ic-selected: #d4e5cd;
+  --ic-accent: #356636;
+  --ic-on-accent: #fff;
+  --ic-focus: #584cbc;
+  --ic-connector: #6d7c69;
+  --spec-highlight: #a3590b;
+  --change-highlight: #087c76;
+}
+:root[data-ic-theme="dark"] {
+  --ic-scheme: dark;
+  --ic-canvas: #131713;
+  --ic-grid: #343b32;
+  --ic-surface: #20251f;
+  --ic-border: #475244;
+  --ic-ink: #e9eee5;
+  --ic-muted: #b4bfb0;
+  --ic-track: #181d18;
+  --ic-hover: #2b3429;
+  --ic-selected: #394637;
+  --ic-accent: #b3d4a1;
+  --ic-on-accent: #182117;
+  --ic-focus: #b5aaff;
+  --ic-connector: #9da998;
+  --spec-highlight: #ebc68e;
+  --change-highlight: #79e1d4;
+}
+:root[data-ic-theme] {
+  --spec-surface: var(--ic-surface);
+  --spec-border: var(--ic-border);
+  --spec-ink: var(--ic-ink);
+  --spec-muted: var(--ic-muted);
+  --flow-line: var(--ic-connector);
+  --flow-accent: var(--ic-accent);
+  --flow-filter-ink: var(--ic-on-accent);
+  --flow-label-bg: var(--ic-surface);
+  --flow-label-border: var(--ic-border);
+  --flow-label-text: var(--ic-ink);
+  --canvas-nav-accent: var(--ic-accent);
+  --canvas-nav-surface: var(--ic-surface);
+  --canvas-nav-border: var(--ic-border);
+  --canvas-nav-ink: var(--ic-ink);
+  --canvas-nav-muted: var(--ic-muted);
+  --viewport-surface: var(--ic-track);
+  --viewport-ink: var(--ic-muted);
+  --viewport-selected: var(--ic-selected);
+  --viewport-selected-ink: var(--ic-ink);
+  --viewport-focus: var(--ic-focus);
+  --walkthrough-accent: var(--ic-focus);
+  --walkthrough-progress: var(--ic-focus);
+  --walkthrough-surface: var(--ic-surface);
+  --walkthrough-border: var(--ic-border);
+  --walkthrough-ink: var(--ic-ink);
+  --walkthrough-muted: var(--ic-muted);
+}
+
+:is(.ic-pref-bar, .icr-ui, .icc-panel, .ics-panel, .icn-directory, .icv-switcher, .icf-filter) {
+  color-scheme: var(--ic-scheme);
+}
+.ic-pref-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  color: var(--ic-ink);
+  background: var(--ic-surface);
+  border-bottom: 1px solid var(--ic-border);
+}
+.ic-pref-bar > :first-child { display: flex; flex-wrap: nowrap; overflow: auto hidden; }
+.ic-pref-bar > :first-child > * { flex: none; }
+[data-preferences] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-inline: 6px 12px;
+  color: var(--ic-ink);
+  font: 13px/1.4 system-ui, sans-serif;
+}
+.ic-pref-trigger {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ic-muted);
+  cursor: pointer;
+}
+.ic-pref-trigger:is(:hover, [aria-expanded="true"]) {
+  color: var(--ic-ink);
+  background: var(--ic-hover);
+}
+#ic-pref-panel {
+  position: absolute;
+  z-index: 10010;
+  inset: calc(100% + 6px) 10px auto auto;
+  box-sizing: border-box;
+  width: min(302px, calc(100vw - 20px));
+  max-height: calc(100dvh - 76px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 15px;
+  background: var(--ic-surface);
+  border: 1px solid var(--ic-border);
+  border-radius: 12px;
+  box-shadow: 0 10px 28px #0002, 0 2px 6px #0001;
+}
+#ic-pref-panel[hidden] { display: none; }
+#ic-pref-panel fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; gap: 4px; }
+#ic-pref-panel fieldset + fieldset { margin-top: 15px; }
+#ic-pref-panel legend { padding: 0; margin-bottom: 7px; font-weight: 650; }
+#ic-pref-panel label { position: relative; flex: 1; cursor: pointer; }
+#ic-pref-panel input { position: absolute; opacity: 0; margin: 0; width: 1px; height: 1px; }
+#ic-pref-panel span {
+  display: block;
+  text-align: center;
+  padding: 8px 3px;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--ic-muted);
+  background: var(--ic-track);
+  border-radius: 6px;
+}
+#ic-pref-panel label:hover span { background: var(--ic-hover); }
+#ic-pref-panel input:checked + span { color: var(--ic-on-accent); background: var(--ic-accent); }
+.ic-pref-trigger:focus-visible, #ic-pref-panel input:focus-visible + span {
+  outline: 2px solid var(--ic-focus);
+  outline-offset: 1px;
+}
+@media (max-width: 670px) {
+  [data-preferences] { padding-inline: 4px 7px; }
+}
+@media (forced-colors: active) {
+  #ic-pref-panel input:checked + span { outline: 2px solid Highlight; }
+}

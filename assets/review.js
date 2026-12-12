@@ -1,9 +1,15 @@
 // Inline this file once, after the prototype's markup.
 window.PrototypeReview = (() => {
   const activationEvent = 'prototype:review-activate';
+  const t = window.PrototypePreferences?.t ?? (zh => zh);
+  const bind = window.PrototypePreferences?.bind ?? ((node, zh, en, attribute) => {
+    if (attribute) node.setAttribute(attribute, zh);
+    else node.textContent = zh;
+  });
   const el = (tag, text, cls) => {
     const node = document.createElement(tag);
-    if (text !== undefined) node.textContent = text;
+    if (Array.isArray(text)) bind(node, ...text);
+    else if (text !== undefined) node.textContent = text;
     if (cls) node.className = cls;
     return node;
   };
@@ -22,10 +28,13 @@ window.PrototypeReview = (() => {
     const prefix = 'prototype-review/v1/' + encodeURIComponent(project) + '/';
     const events = new Map();
     const pins = [];
-    const labels = { create: '新增', revise: '修改描述', resolve: '解决', reopen: '重开', remove: '删除', edit: '直接编辑' };
+    const labels = {
+      create: ['新增', 'Added'], revise: ['修改描述', 'Revised'], resolve: ['解决', 'Resolved'],
+      reopen: ['重开', 'Reopened'], remove: ['删除', 'Deleted'], edit: ['直接编辑', 'Direct edit']
+    };
     let notes, edits, timeline;
     let mode = '', view = 'notes', active = null, hovered = null, frame = 0;
-    let storageIssue = '', noticeTimer, composingTarget, pinFrame;
+    let storageIssue, noticeTimer, composingTarget, pinFrame;
 
     function surface(tag, cls) {
       const node = el(tag, undefined, 'icr-ui ' + cls);
@@ -34,17 +43,17 @@ window.PrototypeReview = (() => {
       return node;
     }
     const panel = surface('aside', 'icr-panel');
-    panel.setAttribute('aria-label', '批注面板');
+    bind(panel, '批注面板', 'Notes panel', 'aria-label');
     const pop = surface('section', 'icr-pop');
     const tip = surface('div', 'icr-tip');
     const notice = surface('div', 'icr-notice');
     notice.setAttribute('role', 'status');
 
-    function message(text = '') {
+    function message(text = storageIssue) {
       clearTimeout(noticeTimer);
-      notice.textContent = text || storageIssue;
-      notice.hidden = !notice.textContent;
-      if (text) noticeTimer = setTimeout(() => message(), 2800);
+      notice.hidden = !text;
+      if (text) bind(notice, ...text);
+      if (text !== storageIssue) noticeTimer = setTimeout(() => message(), 2800);
     }
 
     function readEvent(key, raw) {
@@ -63,7 +72,7 @@ window.PrototypeReview = (() => {
         }
         events.set(event.id, event);
       } catch {
-        storageIssue = '部分历史记录无法读取，已保留原始数据。';
+        storageIssue = ['部分历史记录无法读取，已保留原始数据。', 'Some history could not be read. The original data is intact.'];
         message();
       }
     }
@@ -74,7 +83,7 @@ window.PrototypeReview = (() => {
         if (key.startsWith(prefix)) readEvent(key, localStorage.getItem(key));
       }
     } catch {
-      storageIssue = '本机存储不可用，关闭前请复制历史。';
+      storageIssue = ['本机存储不可用，关闭前请复制历史。', 'Local storage is unavailable. Copy your history before closing.'];
       message();
     }
 
@@ -86,7 +95,7 @@ window.PrototypeReview = (() => {
       try {
         localStorage.setItem(prefix + id, JSON.stringify(event));
       } catch {
-        storageIssue = '部分记录仅保留在本页，关闭前请复制历史。';
+        storageIssue = ['部分记录仅保留在本页，关闭前请复制历史。', 'Some entries are only on this page. Copy your history before closing.'];
         message();
       }
       refresh();
@@ -152,7 +161,10 @@ window.PrototypeReview = (() => {
       if (Math.min(right, rect.right) <= Math.max(left, rect.left) ||
           Math.min(bottom, rect.bottom) <= Math.max(top, rect.top)) return pin.remove();
       // Keep the entire pin inside the scrollport, even when only part of the target is visible.
-      if (!pin.isConnected) screen.append(pin);
+      if (!pin.isConnected) {
+        bind(pin, '编辑批注 ' + note.number, 'Edit note ' + note.number, 'aria-label');
+        screen.append(pin);
+      }
       const scaleX = bounds.width / screen.offsetWidth, scaleY = bounds.height / screen.offsetHeight;
       const x = clampPin(rect.left + rect.width * note.x, left, right, pin.offsetWidth * scaleX);
       const y = clampPin(rect.top + rect.height * note.y, top, bottom, pin.offsetHeight * scaleY);
@@ -190,7 +202,6 @@ window.PrototypeReview = (() => {
           pin.addEventListener('pointerdown', e => e.stopPropagation());
           pin.addEventListener('mousedown', e => e.stopPropagation());
           pin.className = 'icr-pin';
-          pin.setAttribute('aria-label', '编辑批注 ' + note.number);
           pin.dataset.note = note.id;
           pins.push({ screen: screenOf(target), target, note, pin });
         }
@@ -198,17 +209,18 @@ window.PrototypeReview = (() => {
       pins.forEach(positionPin);
     }
 
-    function historyLine(event) {
+    function historyLine(event, translate = t) {
       const note = notes.get(event.note || event.id);
       const title = note ? '#' + note.number + ' · ' + note.selector : event.target;
       const detail = event.kind === 'edit'
-        ? event.changes.map(c => (c.type === 'text' ? '文案' : '颜色') + '：' + (c.before || '默认') + ' → ' + c.after).join('\n')
+        ? event.changes.map(c => (c.type === 'text' ? translate('文案：', 'Text: ') : translate('颜色：', 'Color: ')) +
+          (c.before || translate('默认', 'Default')) + ' → ' + c.after).join('\n')
         : event.text;
-      return labels[event.kind] + ' · ' + title + (detail ? '\n' + detail : '');
+      return translate(...labels[event.kind]) + ' · ' + title + (detail ? '\n' + detail : '');
     }
 
     function exportText(history) {
-      if (history) return ['## 批注与编辑历史', ...timeline.map(e => new Date(e.time).toISOString() + ' ' + historyLine(e))].join('\n\n');
+      if (history) return [t('## 批注与编辑历史', '## Note and edit history'), ...timeline.map(e => new Date(e.time).toISOString() + ' ' + historyLine(e))].join('\n\n');
       const lines = ['## UI Prototype Annotations (For AI Coding Agent)', 'File: ' + location.pathname.split('/').at(-1)];
       for (const n of notes.values()) {
         if (n.status === 'open') lines.push('### #' + n.number + ' · ' + n.screen, '- Selector: ' + n.selector + '\n- Element: ' + n.target + '\n- Feedback: ' + n.text);
@@ -217,7 +229,8 @@ window.PrototypeReview = (() => {
       for (const event of timeline) {
         if (event.kind !== 'edit') continue;
         const changes = event.changes.filter(c => c.type === 'text');
-        if (changes.length) direct.push(event.screen + ' · ' + historyLine({ ...event, changes }));
+        // Keep the AI export format stable across interface languages.
+        if (changes.length) direct.push(event.screen + ' · ' + historyLine({ ...event, changes }, zh => zh));
       }
       if (direct.length) lines.push('### Direct Edit Log (Sync to Source)', ...direct);
       return lines.join('\n\n');
@@ -226,16 +239,16 @@ window.PrototypeReview = (() => {
     let preview = false;
     const listScroll = { notes: 0, history: 0 };
     function renderPanel() {
-      drawerButton.textContent = '批注记录 ' + [...notes.values()].filter(n => n.status === 'open').length;
+      drawerButton.textContent = t('批注记录 ', 'Notes ') + [...notes.values()].filter(n => n.status === 'open').length;
       drawerButton.setAttribute('aria-expanded', String(!panel.hidden));
       if (panel.hidden) return;
       const history = view === 'history';
       const header = el('header');
-      header.append(el('strong', '批注记录'), button('关闭', toggleDrawer));
+      header.append(el('strong', t('批注记录', 'Notes')), button(t('关闭', 'Close'), toggleDrawer));
       const previousList = panel.querySelector('.icr-panel-list');
       if (previousList) listScroll[previousList.dataset.view] = previousList.scrollTop;
       const tabs = el('div', undefined, 'icr-actions icr-panel-tabs');
-      for (const [name, label] of [['notes', '批注'], ['history', '历史']]) {
+      for (const [name, label] of [['notes', t('批注', 'Notes')], ['history', t('历史', 'History')]]) {
         const tab = button(label, () => { view = name; preview = false; renderPanel(); });
         tab.setAttribute('aria-pressed', String(view === name));
         tabs.append(tab);
@@ -245,36 +258,37 @@ window.PrototypeReview = (() => {
       if (history) {
         for (const event of [...timeline].reverse()) {
           const row = el('article');
-          row.append(el('small', new Date(event.time).toLocaleString()), el('p', historyLine(event)));
+          row.append(el('small', new Date(event.time).toLocaleString(window.PrototypePreferences?.language)), el('p', historyLine(event)));
           list.append(row);
         }
       } else {
         for (const n of notes.values()) {
           if (n.status === 'deleted') continue;
           const row = el('article'), actions = el('div', undefined, 'icr-actions');
-          const modify = button('修改', () => compose(modify, n));
-          actions.append(button('定位', () => locateNote(n)), modify,
-            button(n.status === 'open' ? '解决' : '重开', () => append(n.status === 'open' ? 'resolve' : 'reopen', { note: n.id })),
-            button('删除', () => append('remove', { note: n.id })));
-          row.append(el('strong', '#' + n.number + (n.status === 'open' ? '' : ' · 已解决')), el('small', n.selector), el('p', n.text), actions);
+          const modify = button(t('修改', 'Edit'), () => compose(modify, n));
+          if (active?.note?.id === n.id && panel.contains(active.anchor)) active.anchor = modify;
+          actions.append(button(t('定位', 'Locate'), () => locateNote(n)), modify,
+            button(n.status === 'open' ? t('解决', 'Resolve') : t('重开', 'Reopen'), () => append(n.status === 'open' ? 'resolve' : 'reopen', { note: n.id })),
+            button(t('删除', 'Delete'), () => append('remove', { note: n.id })));
+          row.append(el('strong', '#' + n.number + (n.status === 'open' ? '' : t(' · 已解决', ' · Resolved'))), el('small', n.selector), el('p', n.text), actions);
           list.append(row);
         }
       }
-      if (!list.childElementCount) list.append(el('p', history ? '暂无历史' : '暂无批注'));
+      if (!list.childElementCount) list.append(el('p', history ? t('暂无历史', 'No history yet') : t('暂无批注', 'No notes yet')));
       const output = el('textarea', undefined, 'icr-export-text');
       output.readOnly = true;
-      output.setAttribute('aria-label', '导出文本');
+      output.setAttribute('aria-label', t('导出文本', 'Export text'));
       if (preview) output.value = exportText(history);
       const footer = el('footer', undefined, 'icr-panel-footer');
-      const previewButton = button(preview ? '返回列表' : '预览导出', () => {
+      const previewButton = button(preview ? t('返回列表', 'Back to list') : t('预览导出', 'Preview export'), () => {
         preview = !preview;
         renderPanel();
         if (preview) panel.querySelector('.icr-export-text').focus();
         else panel.querySelector('.icr-export-toggle').focus();
       }, 'icr-export-toggle');
-      footer.append(previewButton, button(history ? '复制历史' : '复制给 AI', async () => {
+      footer.append(previewButton, button(history ? t('复制历史', 'Copy history') : t('复制给 AI', 'Copy for AI'), async () => {
         const text = exportText(history);
-        try { await navigator.clipboard.writeText(text); message('已复制'); }
+        try { await navigator.clipboard.writeText(text); message(['已复制', 'Copied']); }
         catch {
           if (panel.hidden || view !== list.dataset.view) return;
           preview = true;
@@ -282,18 +296,20 @@ window.PrototypeReview = (() => {
           const field = panel.querySelector('.icr-export-text');
           field.focus();
           field.select();
-          message('已选中文本，可手动复制');
+          message(['已选中文本，可手动复制', 'Text selected. Copy it manually.']);
         }
       }, 'icr-primary'));
+      const outputScroll = panel.querySelector('.icr-export-text')?.scrollTop || 0;
       panel.replaceChildren(header, tabs, preview ? output : list, footer);
-      if (!preview) list.scrollTop = listScroll[view];
+      if (preview) output.scrollTop = outputScroll;
+      else list.scrollTop = listScroll[view];
     }
 
     async function locateNote(note) {
       if (locate) await locate(note.screen, note.target);
       renderScreens();
       const target = [...targets(note.screen, 'data-proto-el', note.target)].find(n => n.getBoundingClientRect().width);
-      if (!target) return message('当前场景找不到该元素，记录已保留');
+      if (!target) return message(['当前场景找不到该元素，记录已保留', 'Element unavailable in this scenario. Your note is saved.']);
       if (!locate) target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
       const pin = screenOf(target).querySelector('[data-note="' + CSS.escape(note.id) + '"]');
       (pin || target).animate([{ outline: '4px solid #4f46e5' }, { outline: '0 solid transparent' }], 900);
@@ -367,16 +383,17 @@ window.PrototypeReview = (() => {
       finish(true);
       if (!mode && panel.hidden) document.dispatchEvent(new CustomEvent(activationEvent, { detail: 'note' }));
       const input = el('textarea');
-      input.setAttribute('aria-label', '批注描述');
-      input.placeholder = '描述需要修改的地方';
+      bind(input, '批注描述', 'Note description', 'aria-label');
+      bind(input, '描述需要修改的地方', 'Describe what needs to change', 'placeholder');
       input.value = note?.text || '';
-      const save = button('保存', () => finish(true), 'icr-primary');
+      const save = button(['保存', 'Save'], () => finish(true), 'icr-primary');
       const actions = el('div', undefined, 'icr-actions');
       save.disabled = !input.value.trim();
       input.oninput = () => { save.disabled = !input.value.trim(); };
-      actions.append(save, button('取消', () => finish(false)));
+      actions.append(save, button(['取消', 'Cancel'], () => finish(false)));
       const location = note ? null : { screen: screenOf(anchor).dataset.screenId, target: anchor.dataset.protoEl, selector: anchor.dataset.selector, ...point };
-      show({ kind: 'note', input, note, location, anchor }, el('strong', note ? '修改批注 #' + note.number : '添加批注'), input, actions);
+      const heading = note ? ['修改批注 #' + note.number, 'Edit note #' + note.number] : ['添加批注', 'Add note'];
+      show({ kind: 'note', input, note, location, anchor }, el('strong', heading), input, actions);
       input.focus({ preventScroll: true });
     }
 
@@ -385,7 +402,7 @@ window.PrototypeReview = (() => {
       finish(true);
       const before = node.textContent;
       const actions = el('div', undefined, 'icr-actions');
-      actions.append(button('保存', () => finish(true), 'icr-primary'), button('取消', () => finish(false)));
+      actions.append(button(['保存', 'Save'], () => finish(true), 'icr-primary'), button(['取消', 'Cancel'], () => finish(false)));
       node.setAttribute('contenteditable', 'plaintext-only');
       show({ kind: 'edit', node, anchor: node, before, screen: screenOf(node).dataset.screenId, target: node.dataset.editable }, actions);
       node.focus({ preventScroll: true });
@@ -415,20 +432,21 @@ window.PrototypeReview = (() => {
       noteButton.setAttribute('aria-pressed', String(mode === 'note'));
       if (mode) document.dispatchEvent(new CustomEvent(activationEvent, { detail: mode }));
     }
-    const editButton = button('编辑', () => setMode('edit'));
-    const noteButton = button('批注', () => setMode('note'));
-    const drawerButton = button('批注记录', toggleDrawer);
+    const editButton = button('', () => setMode('edit'));
+    const noteButton = button('', () => setMode('note'));
+    const drawerButton = button('', toggleDrawer);
     drawerButton.dataset.reviewDrawer = '';
-    editButton.title = '直接编辑 (E)';
-    noteButton.title = '添加批注 (A)';
-    for (const [toggle, key] of [[editButton, 'E'], [noteButton, 'A']]) {
+    bind(editButton, '直接编辑 (E)', 'Edit text (E)', 'title');
+    bind(noteButton, '添加批注 (A)', 'Add note (A)', 'title');
+    for (const [toggle, key, label] of [[editButton, 'E', ['编辑', 'Edit']], [noteButton, 'A', ['批注', 'Annotate']]]) {
       toggle.setAttribute('aria-pressed', 'false');
       toggle.setAttribute('aria-keyshortcuts', key);
       const hint = el('kbd', key);
       hint.setAttribute('aria-hidden', 'true');
-      toggle.append(' ', hint);
+      toggle.append(el('span', label), ' ', hint);
     }
     tools.append(editButton, noteButton, drawerButton);
+    document.addEventListener('prototype:languagechange', renderPanel);
     document.addEventListener(activationEvent, event => {
       if (['edit', 'note', 'notes'].includes(event.detail)) return;
       setMode('');
@@ -437,7 +455,7 @@ window.PrototypeReview = (() => {
       renderPanel();
     });
 
-    const chrome = '[data-review-tools], .icr-ui, .icr-pin';
+    const chrome = '[data-review-tools], [data-preferences], .icr-ui, .icr-pin';
     function pick(node) {
       if (!mode || node.closest(chrome) || !screenOf(node)) return null;
       if (mode === 'note') return node.closest('[data-proto-el][data-selector]');

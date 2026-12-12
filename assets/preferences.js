@@ -1,0 +1,140 @@
+// Inline once, before the other components. Resolve the theme before the first paint.
+window.PrototypePreferences = (() => {
+  const root = document.documentElement;
+  const prefix = 'prototype-preferences/v1/' + encodeURIComponent(root.dataset.prototypeId || location.pathname) + '/';
+  const dark = matchMedia('(prefers-color-scheme: dark)');
+  const choices = {
+    theme: ['system', 'light', 'dark'],
+    language: ['system', 'zh-CN', 'en']
+  };
+  const preferences = {};
+  for (const [key, options] of Object.entries(choices)) {
+    let saved;
+    try { saved = localStorage.getItem(prefix + key); } catch { /* Session only. */ }
+    preferences[key] = options.includes(saved) ? saved : 'system';
+  }
+
+  function systemLanguage() {
+    for (const tag of navigator.languages?.length ? navigator.languages : [navigator.language]) {
+      if (/^zh(-|$)/i.test(tag)) return 'zh-CN';
+      if (/^en(-|$)/i.test(tag)) return 'en';
+    }
+    return 'en';
+  }
+
+  let language;
+  const t = (zh, en) => language === 'en' ? en : zh;
+  const bindings = new WeakMap();
+
+  // Bind only tool labels. Product copy and user input remain untouched.
+  function bind(node, zh, en, attribute = null) {
+    const update = () => {
+      if (attribute) node.setAttribute(attribute, t(zh, en));
+      else node.textContent = t(zh, en);
+    };
+    if (!bindings.has(node)) {
+      node.setAttribute('data-ic-label', '');
+      bindings.set(node, new Map());
+    }
+    bindings.get(node).set(attribute, update);
+    update();
+  }
+
+  function apply() {
+    root.dataset.icTheme = preferences.theme === 'system' ? (dark.matches ? 'dark' : 'light') : preferences.theme;
+    const next = preferences.language === 'system' ? systemLanguage() : preferences.language;
+    if (language === next) return;
+    language = next;
+    root.lang = language;
+    for (const node of document.querySelectorAll('[data-ic-label]')) {
+      bindings.get(node)?.forEach(update => update());
+    }
+    document.dispatchEvent(new Event('prototype:languagechange'));
+  }
+
+  apply();
+  dark.addEventListener('change', apply);
+  window.addEventListener('languagechange', apply);
+
+  function mount({ container = document.querySelector('[data-preferences]') } = {}) {
+    if (!container) throw Error('Preferences require a toolbar slot');
+    container.setAttribute('data-preferences', '');
+    for (const [attr, target] of [['data-ui-en', null], ['data-ui-aria-en', 'aria-label'], ['data-ui-title-en', 'title']]) {
+      for (const node of document.querySelectorAll('[' + attr + ']')) {
+        if (node.closest('[data-screen-id], [data-style-overview]')) continue;
+        bind(node, target ? node.getAttribute(target) : node.textContent, node.getAttribute(attr), target);
+      }
+    }
+
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'ic-pref-trigger';
+    trigger.setAttribute('aria-expanded', 'false');
+    trigger.setAttribute('aria-controls', 'ic-pref-panel');
+    trigger.innerHTML = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+      <path d="M9.6 3.5 10 2h4l.4 1.5a2.7 2.7 0 0 0 3.3 1.9l1.5-.4 2 3.5-1.1 1.1a3.4 3.4 0 0 0 0 4.8l1.1 1.1-2 3.5-1.5-.4a2.7 2.7 0 0 0-3.3 1.9L14 22h-4l-.4-1.5a2.7 2.7 0 0 0-3.3-1.9l-1.5.4-2-3.5 1.1-1.1a3.4 3.4 0 0 0 0-4.8L2.8 8.5l2-3.5 1.5.4a2.7 2.7 0 0 0 3.3-1.9Z"/>
+      <circle cx="12" cy="12" r="3.4"/>
+    </svg>`;
+    bind(trigger, '设置', 'Settings', 'aria-label');
+    bind(trigger, '设置', 'Settings', 'title');
+    const panel = document.createElement('div');
+    panel.id = 'ic-pref-panel';
+    panel.setAttribute('role', 'group');
+    bind(panel, '设置', 'Settings', 'aria-label');
+    panel.hidden = true;
+
+    const labels = {
+      theme: ['主题', 'Theme'], language: ['语言', 'Language'],
+      system: ['跟随系统', 'System'], light: ['明亮', 'Light'], dark: ['暗黑', 'Dark'],
+      'zh-CN': ['简体中文', '简体中文'], en: ['English', 'English']
+    };
+    for (const [key, options] of Object.entries(choices)) {
+      const group = document.createElement('fieldset');
+      const legend = document.createElement('legend');
+      bind(legend, ...labels[key]);
+      group.append(legend);
+      for (const option of options) {
+        const label = document.createElement('label');
+        const radio = document.createElement('input');
+        radio.type = 'radio';
+        radio.name = 'ic-pref-' + key;
+        radio.value = option;
+        radio.checked = preferences[key] === option;
+        radio.addEventListener('change', () => {
+          preferences[key] = option;
+          try { localStorage.setItem(prefix + key, option); } catch { /* Session only. */ }
+          apply();
+        });
+        const text = document.createElement('span');
+        if (key === 'language' && option !== 'system') text.lang = option;
+        bind(text, ...labels[option]);
+        label.append(radio, text);
+        group.append(label);
+      }
+      panel.append(group);
+    }
+    container.append(trigger, panel);
+
+    function toggle(open) {
+      panel.hidden = !open;
+      trigger.setAttribute('aria-expanded', String(open));
+      if (open) panel.querySelector('input:checked').focus({ preventScroll: true });
+    }
+    trigger.addEventListener('click', () => toggle(panel.hidden));
+    const dismiss = event => {
+      if (!panel.hidden && !container.contains(event.target)) toggle(false);
+    };
+    document.addEventListener('pointerdown', dismiss, true);
+    document.addEventListener('focusin', dismiss, true);
+    window.addEventListener('keydown', event => {
+      if (panel.hidden || event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      event.stopPropagation();
+      toggle(false);
+      trigger.focus({ preventScroll: true });
+    }, true);
+  }
+
+  return { mount, bind, t, get language() { return language; } };
+})();

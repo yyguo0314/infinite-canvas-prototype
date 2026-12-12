@@ -20,13 +20,17 @@ window.PrototypeCanvasNav = (() => {
   }
 
   function mount({ stage, container, groups, locate, locateGroup }) {
+    const bind = window.PrototypePreferences?.bind ?? ((node, zh, en, attr) => {
+      if (attr) node.setAttribute(attr, zh);
+      else node.textContent = zh;
+    });
     const panel = document.createElement('nav');
     panel.id = 'icn-directory';
     panel.className = 'icn-panel';
-    panel.setAttribute('aria-label', '页面目录');
     let view = 'canvas';
-    const toggle = button('目录', 'icn-toggle', () => setOpen(panel.hidden));
-    toggle.setAttribute('aria-label', '页面目录');
+    const toggle = button('', 'icn-toggle', () => setOpen(panel.hidden));
+    bind(toggle, '目录', 'Pages');
+    for (const node of [panel, toggle]) bind(node, '页面目录', 'Page directory', 'aria-label');
     toggle.setAttribute('aria-controls', panel.id);
     container.classList.add('icn-directory');
     container.append(toggle, panel);
@@ -94,7 +98,7 @@ window.PrototypeCanvasNav = (() => {
     }
 
     document.addEventListener('pointerdown', event => {
-      if (!panel.hidden && !container.contains(event.target)) setOpen(false);
+      if (!panel.hidden && !container.contains(event.target) && !event.target.closest?.('[data-preferences]')) setOpen(false);
     }, true);
     document.addEventListener('keydown', event => {
       if (panel.hidden || event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;

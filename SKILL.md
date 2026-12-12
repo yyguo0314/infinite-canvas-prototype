@@ -1,6 +1,6 @@
 ---
 name: infinite-canvas-prototype
-description: Build or iterate on single-file interactive HTML product prototypes with a grouped canvas, page directory, clickable flows, visual overviews, Play previews at phone sizes and web breakpoints, guided demos, scenarios, requirements, version change highlights, product summaries, copy editing, and persistent review notes.
+description: Build or iterate on single-file interactive HTML product prototypes with a grouped canvas, light and dark themes, Chinese and English review tools, page directory, clickable flows, visual overviews, Play previews at phone sizes and web breakpoints, guided demos, scenarios, requirements, version change highlights, product summaries, copy editing, and persistent review notes.
 metadata:
   version: "1.0.0"
 ---
@@ -16,6 +16,7 @@ Build high-fidelity, runnable product prototypes in a single self-contained `.ht
 Include the following layers in a single `.html` file. Inline styles, scripts, and assets so the prototype opens directly with zero build steps.
 
 1. **Infinite Canvas Viewport（无限画布层）**
+   - Include the shared **Settings（设置）** button in both views. Reviewers can switch theme and language independently, with both initially following the system. Keep product screens and visual samples faithful to their original design.
    - Dot-grid background (`radial-gradient`), smooth mouse-drag panning on empty space, cursor-centered wheel zooming (`35%`–`150%`), and bottom-left zoom controls (`-` / `%` / `+` / `适配全览 Fit`).
    - Lay out all core screens side-by-side (`x` spaced ~100px apart) on a transformable `#canvas-stage`.
    - Place a compact, collapsible **视觉概览** card to the left of the screens. Include it in Fit and hide it in Play.
@@ -74,14 +75,20 @@ Include the following layers in a single `.html` file. Inline styles, scripts, a
 
 ### Inline and Verify Components（单文件内嵌与同步）
 
-Use [inline-assets.mjs](scripts/inline-assets.mjs) when generating or upgrading a prototype. It runs with Node.js built-ins only. Keep host code and embedded images outside managed blocks. For a new file, put each opening marker on a line of its own in a dedicated style or script tag. Put scripts after the markup and before host initialization.
+Use [inline-assets.mjs](scripts/inline-assets.mjs) when generating or upgrading a prototype. It runs with Node.js built-ins only. Keep host code and embedded images outside managed blocks. For a new file, put each opening marker on a line of its own in a dedicated style or script tag. Load preferences in the head. Put the other scripts after the markup and before host initialization.
 
 ```html
+<!-- In the head, before the first paint -->
+<script>
+// @inline:assets/preferences.js
+</script>
 <style>
+/* @inline:assets/preferences.css */
 /* @inline:assets/review.css */
 /* @inline:assets/specs.css */
 /* @inline:assets/changelog.css */
 </style>
+<!-- After the prototype markup -->
 <script>
 // @inline:assets/review.js
 // @inline:assets/specs.js
@@ -98,6 +105,31 @@ node scripts/inline-assets.mjs --check review.html
 
 - The first run expands placeholders and adds matching `@end-inline:assets/…` comments. A bare opening marker may precede only another opening marker, the enclosing closing tag, or end of file, allowing blank lines. To wrap existing code, add **both** markers around each asset first.
 - Edit components in `assets/`, sync in place or use `--out` for a separate file, then run `--check` on the exact file being delivered. Check is read-only and must exit 0. Fix stale content by syncing. Repair missing, crossed or nested markers before retrying. Only repository-relative CSS and JS paths under `assets/` are accepted. Avoid literal HTML closing tags inside assets.
+
+### Theme and Language（主题和语言）
+
+Inline [preferences.js](assets/preferences.js) and [preferences.css](assets/preferences.css) once as shown above. Use the same stable `data-prototype-id` on `<html>` as review. Wrap the existing scrollable toolbar and put the gear slot **outside** the scroller so it stays reachable on small screens.
+
+```html
+<header class="ic-pref-bar">
+  <div class="cs-toolbar">
+    <button type="button" data-view-button="canvas" data-ui-en="Canvas">画布</button>
+    <button type="button" data-view-button="play" data-ui-en="Play">预览</button>
+    <!-- Existing scenario controls and other tools -->
+    <div data-review-tools></div>
+  </div>
+  <div data-preferences></div>
+</header>
+<script>
+  PrototypePreferences.mount();
+</script>
+```
+
+- Mount once after the host controls exist, before mounting other components. Use `--ic-canvas`, `--ic-grid`, `--ic-surface`, `--ic-border`, `--ic-ink`, `--ic-muted`, `--ic-track`, `--ic-selected` and `--ic-accent` / `--ic-on-accent` for host tools. Replace fixed tool colors and old per-component overrides. Keep the menu outside clipping and stacking contexts. Give product screens and samples their own language, color scheme and palette.
+- Mark only text-only tool labels with `data-ui-en` alongside their Chinese text. Use `data-ui-aria-en` and `data-ui-title-en` with Chinese `aria-label` and `title`. Include scenario, view, zoom and preview controls. For generated tools, use `PrototypePreferences.bind(element, zh, en, attribute?)` or recompute dynamic text with `PrototypePreferences.t(zh, en)` on `document`'s `prototype:languagechange`. Use a getter for a translated scenario title in a summary, e.g. `get title() { return button.textContent; }`.
+- Theme follows system changes until Light or Dark is selected. Language takes the first Chinese or English entry in browser preference order, maps all Chinese variants to Simplified Chinese, and falls back to English. The two settings are saved separately per prototype when browser storage is available. Earlier files without the preference assets keep the original Chinese component defaults.
+- Never translate authored page names, flow labels, walkthrough text, rules, user edits, or notes. Keep AI export fields and target identifiers stable. Summary and history headings follow the interface. Switch in place, retaining dialogs, drafts, filters, current guide step, zoom and review mode. Escape closes Settings before any underlying draft or drawer.
+- Verify both languages and themes, system changes, reload, narrow toolbar access and both export previews in the standalone HTML.
 
 ### Wire the Flow Component into the HTML（接入流程连线）
 
@@ -155,9 +187,9 @@ Inline [viewport-switcher.css](assets/viewport-switcher.css) and [viewport-switc
 const sizes = PrototypeViewportSwitcher.mount({
   container: document.querySelector('[data-viewport-tools]'),
   presets: [
-    { id: 'small', label: '小屏', width: 375, height: 812 },
-    { id: 'standard', label: '标准', width: 390, height: 844 },
-    { id: 'large', label: '大屏', width: 430, height: 932 }
+    { id: 'small', label: '小屏', labelEn: 'Small', width: 375, height: 812 },
+    { id: 'standard', label: '标准', labelEn: 'Standard', width: 390, height: 844 },
+    { id: 'large', label: '大屏', labelEn: 'Large', width: 430, height: 932 }
   ],
   initial: 'standard',
   onChange: applyPlaySize
@@ -196,7 +228,7 @@ Inline [review.css](assets/review.css) in a `<style>` and [review.js](assets/rev
 - Give `<html>` a stable `data-prototype-id` unique to this prototype and add an empty `<div data-review-tools></div>` in the top toolbar outside screen content. Place `data-screen-id` on each card that contains the targets and pins. Use the same screen ID for the same screen in both views.
 - Call `const review = PrototypeReview.mount({ locate })` once after the toolbar and initial screens exist. Implement `locate(screenId, targetId)` with the prototype's existing navigation and pan/zoom functions. Return after the selected screen has rendered and is ready to locate. The component pulses the pin or target after navigation.
 - Call `review.refresh()` after screen HTML, scenario or view changes. Keep product controls and canvas gestures separate from review controls. Viewport handlers that start gestures in capture must ignore `[data-icr-mode="edit"] [data-screen-id]`, `[data-icr-mode="note"] [data-screen-id]`, and `.icr-pin`.
-- Review tracks scrolling and resizing itself, hiding pins when their targets leave the visible area. Outside IME composition, Escape cancels a draft first. With no draft, it closes the records drawer or exits Edit or Annotate and returns focus to the corresponding toolbar button.
+- Review tracks scrolling and resizing itself, hiding pins when their targets leave the visible area. With Settings closed and outside IME composition, Escape cancels a draft first. With no draft, it closes the records drawer or exits Edit or Annotate and returns focus to the corresponding toolbar button.
 - If the preview host overlays a fixed bottom toolbar, set `--review-panel-bottom` to clear it so the export footer remains visible.
 - The journal uses browser-local storage. For iterations that need the same history, keep the prototype ID, storage origin, and stable target IDs. For files opened directly, keep the same browser profile and file path. The history tab can copy the record when storage is unavailable.
 - Verify using the generated HTML. Create a note from a real button, revise and resolve it, then reload and check both versions in history. With a long list, verify the footer stays at the bottom while records scroll. Open the export preview and compare its text to the copy action. Edit a button label and switch scenarios or modes. Verify the text survives and the button performs its normal action after leaving review mode.

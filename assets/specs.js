@@ -2,10 +2,16 @@
 window.PrototypeSpecs = (() => {
   const screenSelector = '[data-screen-id]';
   const activationEvent = 'prototype:review-activate';
+  const t = window.PrototypePreferences?.t ?? (zh => zh);
+  const bind = window.PrototypePreferences?.bind ?? ((node, zh, en, attribute) => {
+    if (attribute) node.setAttribute(attribute, zh);
+    else node.textContent = zh;
+  });
 
   function element(tag, text, className) {
     const node = document.createElement(tag);
-    if (text) node.textContent = text;
+    if (Array.isArray(text)) bind(node, ...text);
+    else if (text) node.textContent = text;
     if (className) node.className = className;
     return node;
   }
@@ -81,7 +87,7 @@ window.PrototypeSpecs = (() => {
         const boundary = prose(rule.boundary);
         const lines = [`${number}**${name}**`];
         if (detail) lines.push(`${indent}- ${detail}`);
-        if (boundary) lines.push(`${indent}- **边界条件** ${boundary}`);
+        if (boundary) lines.push(`${indent}- **${t('边界条件', 'Edge cases')}** ${boundary}`);
         return [lines.join('\n')];
       });
       return section('###', prose(group.title), entries.join('\n'));
@@ -93,40 +99,42 @@ window.PrototypeSpecs = (() => {
       return name ? [`${index + 1}. **${name}**${point ? ' · ' + point : ''}`] : [];
     });
 
-    const kinds = { added: '新增', changed: '调整', removed: '移除' };
+    const kinds = { added: t('新增', 'Added'), changed: t('调整', 'Changed'), removed: t('移除', 'Removed') };
     const changes = (changelog?.items || []).flatMap(item => {
       const name = prose(item.title);
       if (!name || !Object.hasOwn(kinds, item.kind)) return [];
       const detail = prose(item.summary), reason = prose(item.reason);
-      return [`- **${kinds[item.kind]} · ${name}**${detail ? ' ' + detail : ''}${reason ? '\n  - **原因** ' + reason : ''}`];
+      return [`- **${kinds[item.kind]} · ${name}**${detail ? ' ' + detail : ''}${reason ? '\n  - **' + t('原因', 'Reason') + '** ' + reason : ''}`];
     });
 
     const name = prose(title);
     return [
       name && `# ${name}`, prose(description),
-      section('##', '模块与页面清单', modules.join('\n\n')),
-      section('##', '页面流转路径', paths.join('\n')),
-      section('##', '覆盖场景状态', states.join('\n')),
-      section('##', '核心业务与交互规则', requirements.join('\n\n')),
-      section('##', '评审演示路径', steps.join('\n')),
-      section('##', ['本轮变更记录', prose(changelog?.version)].filter(Boolean).join(' · '), changes.join('\n'))
+      section('##', t('模块与页面清单', 'Modules and pages'), modules.join('\n\n')),
+      section('##', t('页面流转路径', 'Page flows'), paths.join('\n')),
+      section('##', t('覆盖场景状态', 'Scenarios'), states.join('\n')),
+      section('##', t('核心业务与交互规则', 'Business and interaction rules'), requirements.join('\n\n')),
+      section('##', t('评审演示路径', 'Review walkthrough'), steps.join('\n')),
+      section('##', [t('本轮变更记录', 'Changes'), prose(changelog?.version)].filter(Boolean).join(' · '), changes.join('\n'))
     ].filter(Boolean).join('\n\n');
   }
 
-  function mountSummary(panel, list, text) {
+  function mountSummary(panel, list, getMarkdown) {
+    const text = getMarkdown();
+    if (!text) return null;
     const preview = element('textarea', '', 'ics-summary-text');
     preview.id = 'ics-summary-preview';
     preview.readOnly = true;
     preview.value = text;
     preview.hidden = true;
-    preview.setAttribute('aria-label', '产品摘要 Markdown');
+    bind(preview, '产品摘要 Markdown', 'Product summary Markdown', 'aria-label');
     const footer = element('footer', '', 'ics-summary-footer');
     const status = element('p', '', 'ics-summary-status');
     status.setAttribute('role', 'status');
     const actions = element('div', '', 'ics-summary-actions');
     let copyRevision = 0;
 
-    const toggle = button('预览摘要', 'icr-button ics-summary-toggle', () => {
+    const toggle = button(['预览摘要', 'Preview summary'], 'icr-button ics-summary-toggle', () => {
       const show = preview.hidden;
       clearFeedback();
       setPreview(show);
@@ -134,29 +142,36 @@ window.PrototypeSpecs = (() => {
     });
     toggle.setAttribute('aria-controls', preview.id);
     toggle.setAttribute('aria-expanded', 'false');
-    actions.append(toggle, button('复制产品摘要', 'icr-button ics-summary-copy', async () => {
+    actions.append(toggle, button(['复制产品摘要', 'Copy summary'], 'icr-button ics-summary-copy', async () => {
       clearFeedback();
       const request = copyRevision;
       try {
-        await navigator.clipboard.writeText(text);
+        await navigator.clipboard.writeText(preview.value);
       } catch {
         if (request !== copyRevision) return;
         setPreview(true);
         preview.focus({ preventScroll: true });
         preview.select();
-        status.textContent = '已选中摘要，请手动复制。';
+        status.textContent = t('已选中摘要，请手动复制。', 'Summary selected. Copy it manually.');
         return;
       }
-      if (request === copyRevision) status.textContent = '已复制产品摘要。';
+      if (request === copyRevision) status.textContent = t('已复制产品摘要。', 'Product summary copied.');
     }));
     footer.append(status, actions);
     list.after(preview);
     panel.append(footer);
+    document.addEventListener('prototype:languagechange', () => {
+      clearFeedback();
+      const scrollTop = preview.scrollTop;
+      preview.value = getMarkdown();
+      preview.scrollTop = scrollTop;
+    });
 
     function setPreview(show) {
       preview.hidden = !show;
       list.hidden = show;
-      toggle.textContent = show ? '返回说明' : '预览摘要';
+      if (show) bind(toggle, '返回说明', 'Back to specs');
+      else bind(toggle, '预览摘要', 'Preview summary');
       toggle.setAttribute('aria-expanded', String(show));
     }
 
@@ -178,9 +193,9 @@ window.PrototypeSpecs = (() => {
     const panel = element('aside', '', 'ics-panel');
     panel.id = 'ics-panel';
     panel.hidden = true;
-    panel.setAttribute('aria-label', '需求说明');
+    bind(panel, '需求说明', 'Requirements', 'aria-label');
     const header = element('header');
-    header.append(element('h2', '需求说明'), button('关闭', 'ics-close', close));
+    header.append(element('h2', ['需求说明', 'Requirements']), button(['关闭', 'Close'], 'ics-close', close));
     const list = element('div', '', 'ics-list');
     const status = element('p', '', 'ics-status');
     status.setAttribute('role', 'status');
@@ -189,11 +204,11 @@ window.PrototypeSpecs = (() => {
     document.body.append(panel);
 
     let active = false, selection, highlighted, revision = 0, frame = 0, composingTarget;
-    const toggle = button('说明', 'icr-button ics-toggle', () => setActive(!active));
+    const toggle = button('', 'icr-button ics-toggle', () => setActive(!active));
     const hint = element('kbd', 'S');
     hint.setAttribute('aria-hidden', 'true');
-    toggle.append(' ', hint);
-    toggle.title = '需求说明 (S)';
+    toggle.append(element('span', ['说明', 'Specs']), ' ', hint);
+    bind(toggle, '需求说明 (S)', 'Requirements (S)', 'title');
     toggle.setAttribute('aria-pressed', 'false');
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-keyshortcuts', 'S');
@@ -218,8 +233,7 @@ window.PrototypeSpecs = (() => {
       list.append(section);
       if (summary) ruleGroups.push({ title: group.title, rules: rules.slice(first) });
     }
-    const markdown = summary && formatSummary(summary, ruleGroups);
-    const showRules = markdown ? mountSummary(panel, list, markdown) : null;
+    const showRules = summary ? mountSummary(panel, list, () => formatSummary(summary, ruleGroups)) : null;
 
     function clearSelection() {
       highlighted?.removeAttribute('data-ics-highlight');
@@ -271,10 +285,10 @@ window.PrototypeSpecs = (() => {
           highlighted.setAttribute('data-ics-highlight', '');
           return;
         }
-        status.textContent = '当前场景没有显示这项说明的对应元素。';
+        bind(status, '当前场景没有显示这项说明的对应元素。', 'This element is hidden in the current scenario.');
       } catch {
         if (!active || serial !== revision) return;
-        status.textContent = '暂时无法定位，请重试。';
+        bind(status, '暂时无法定位，请重试。', 'Could not locate the element. Try again.');
       }
       status.hidden = false;
     }
@@ -295,7 +309,8 @@ window.PrototypeSpecs = (() => {
               event.stopPropagation();
               select(rule, true);
             });
-            pin.setAttribute('aria-label', '说明 ' + rule.number + ' · ' + rule.title);
+            const label = rule.number + ' · ' + rule.title;
+            bind(pin, '说明 ' + label, 'Spec ' + label, 'aria-label');
             screen.append(pin);
             rule.pins.set(target, pin);
           }

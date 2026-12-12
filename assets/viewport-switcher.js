@@ -8,19 +8,24 @@ window.PrototypeViewportSwitcher = (() => {
     }
 
     let current = presets.find(preset => preset.id === initial) || presets[0];
+    const bind = window.PrototypePreferences?.bind ?? ((node, zh, en, attr) => {
+      if (attr) node.setAttribute(attr, zh);
+      else node.textContent = zh;
+    });
     container.hidden = true;
     container.classList.add('icv-switcher');
     container.setAttribute('role', 'group');
-    container.setAttribute('aria-label', '预览尺寸');
+    bind(container, '预览尺寸', 'Viewport size', 'aria-label');
     const buttons = presets.map(preset => {
       const button = document.createElement('button');
       button.type = 'button';
       button.title = `${preset.width} × ${preset.height}`;
       const label = document.createElement('span');
       label.className = 'icv-label';
-      label.textContent = preset.label + ' ';
+      const zh = preset.label + ' ', en = (preset.labelEn || preset.label) + ' ';
+      bind(label, zh, en);
       button.append(label, String(preset.width));
-      button.setAttribute('aria-label', button.textContent);
+      bind(button, zh + preset.width, en + preset.width, 'aria-label');
       button.setAttribute('aria-pressed', String(preset === current));
       button.addEventListener('click', () => select(preset.id));
       return button;

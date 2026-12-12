@@ -29,6 +29,7 @@
 ## 核心能力
 
 - **无限画布** — 在点阵画布上平移缩放，通过悬浮的**页面目录**浏览分组页面，按需折叠**视觉概览卡**。用**流程筛选**聚焦一条业务线，其他连线原位淡化。点击连线或标签即可定位并高亮两端。
+- **主题和语言** — 在画布或预览右上角打开设置，选择明亮、暗黑或跟随系统，以及简体中文、English 或跟随系统。两项默认跟随系统，分别记住选择。系统语言按浏览器偏好顺序匹配中文和英文，无匹配时使用英文。原型设计、作者文案和批注保持原样。
 - **单屏交互预览（Play）** — 所有屏幕共享内存状态。切换**预览尺寸**，核对不同机型或网页断点下的文字折行与按钮间距。内容按所选尺寸重新排版，再等比缩放到可用区域，画布屏幕和连线保持原位。点击静态区域可高亮可操作控件，也可开启**流程导览**。
 - **多场景状态切换** — 可切换**正常态**、**空态**、**加载态**和支持重试的**错误态**，也可按业务扩展场景。
 - **互斥的审阅模式**
@@ -77,7 +78,11 @@ git clone https://github.com/yyguo0314/infinite-canvas-prototype.git ~/.codex/sk
 新建原型时，在独立的 `<style>` 或 `<script>` 标签中逐行放置占位符。首次运行会展开空占位符，并自动补齐匹配的 `@end-inline` 结束标记。
 
 ```html
+<script>
+// @inline:assets/preferences.js
+</script>
 <style>
+/* @inline:assets/preferences.css */
 /* @inline:assets/flows.css */
 /* @inline:assets/viewport-switcher.css */
 /* @inline:assets/review.css */
@@ -92,6 +97,8 @@ git clone https://github.com/yyguo0314/infinite-canvas-prototype.git ~/.codex/sk
 // @inline:assets/changelog.js
 </script>
 ```
+
+将偏好脚本放在页面头部，其余组件脚本放在原型内容之后。按 [主题和语言接入说明](SKILL.md#theme-and-language主题和语言) 添加设置入口、绑定工具栏文案并调用 `PrototypePreferences.mount()`。已有原型需要补齐这些接入步骤。
 
 将 `prototype.html` 换成你的原型文件路径。按需选择一种同步方式，再对要交付的文件执行 `--check`。校验只读，组件不同步或标记异常时返回非零退出码。
 
@@ -114,7 +121,7 @@ node scripts/inline-assets.mjs --check review.html
 | `S` | 切换 **需求说明** 模式与产品摘要抽屉 |
 | `C` | 切换 **本轮变更** 高亮模式（不拦截 `Cmd+C` / `Ctrl+C` 复制） |
 | `←` / `→` | Play 流程导览开启时切换上一步 / 下一步 |
-| `Esc` | 优先取消当前文案或批注草稿。无草稿时关闭当前抽屉、审阅模式、页面目录或流程导览，焦点回到对应按钮。 |
+| `Esc` | 设置菜单打开时先关闭菜单，否则优先取消当前文案或批注草稿。无草稿时关闭当前抽屉、审阅模式、页面目录或流程导览，焦点回到对应按钮。 |
 
 ## 准备发版
 
@@ -139,6 +146,7 @@ sh scripts/package-skill.sh --check
 │   └── inline-assets.mjs     # 零依赖单文件资产内嵌与校验脚本
 ├── assets/                   # 可直接内嵌的零依赖 CSS/JS 组件
 │   ├── icon.svg              # Skill 图标
+│   ├── preferences.{js,css} # 主题与语言设置
 │   ├── canvas-nav.{js,css}   # 画布分组与页面目录
 │   ├── flows.{js,css}        # 双向流程连线与端点定位
 │   ├── style-overview.{js,css} # 可折叠视觉概览卡
@@ -148,7 +156,7 @@ sh scripts/package-skill.sh --check
 │   ├── review.{js,css}       # 文案直编（E）与持久化 DOM 批注（A）
 │   ├── specs.{js,css}        # 需求说明（S）与产品摘要导出
 │   └── changelog.{js,css}    # 本轮变更高亮（C）
-└── docs/                     # README 使用视频和动态预览
+└── docs/                     # 使用视频、动态预览和决策记录
 ```
 
 完整的编写与组件接入规范请阅读 [`SKILL.md`](SKILL.md)。
