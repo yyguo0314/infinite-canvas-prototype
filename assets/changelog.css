@@ -1,23 +1,37 @@
 :where([data-screen-id]) { position: relative; }
 [data-icc-active] :is(.icr-pin, .ics-pin), .icc-panel[hidden], .icc-item[hidden], .icc-status:empty { display: none !important; }
-.icc-pin, .icc-kind {
-  border-radius: 5px;
+.icc-number, .icc-kind {
   background: var(--change-mark, #99eadf);
   color: #073d3a;
-  font: 750 12px/1 system-ui, sans-serif;
+}
+.icc-number {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 3px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: 700 13px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 .icc-pin {
   appearance: none;
   position: absolute;
   z-index: 9;
-  border: 1px solid #11736b;
-  min-width: 32px;
-  height: 24px;
-  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: pointer;
   touch-action: manipulation;
 }
-[data-icc-highlight], .icc-panel button:focus-visible, .icc-pin:focus-visible {
+.icc-pin .icc-number { border-color: #fff; box-shadow: 0 1px 4px rgb(7 61 58 / 22%); }
+.icc-pin:focus-visible { outline: none; }
+.icc-pin:is(:hover, :focus-visible) .icc-number { outline: 2px solid var(--change-highlight, #087c76); outline-offset: 2px; }
+[data-icc-highlight], .icc-panel button:focus-visible {
   outline: 2px solid var(--change-highlight, #087c76);
   outline-offset: -2px;
 }
@@ -60,19 +74,23 @@
 .icc-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 6px; }
 .icc-panel .icc-item {
   display: grid;
-  gap: 5px;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 5px 8px;
   width: 100%;
   padding: 10px 9px;
   text-align: start;
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-.icc-item strong { display: flex; align-items: baseline; gap: 7px; font-size: 14px; }
-.icc-kind { flex: none; padding: 4px 6px; }
+.icc-item .icc-number { align-self: start; }
+.icc-item > :not(.icc-number) { grid-column: 2; }
+.icc-item strong { display: flex; align-items: center; gap: 7px; font-size: 14px; }
+.icc-kind { flex: none; margin-inline-start: auto; padding: 4px 6px; border-radius: 5px; font: 750 12px/1 system-ui, sans-serif; }
 .icc-item[data-kind="changed"] .icc-kind { color: #173959; background: #b6daff; }
 .icc-item[data-kind="removed"] .icc-kind { color: #672c35; background: #ffd0d5; }
 .icc-status { margin: 0; padding: 8px 14px; border-top: 1px solid var(--spec-border, #d7d5cf); }
 @media (max-width: 670px) {
   .icc-panel { top: auto; height: min(300px, 42dvh); }
-  .icc-pin { min-width: 44px; height: 34px; font-size: 18px; }
+  /* Preserve the touch target without enlarging the number over the design. */
+  .icc-pin { min-width: 44px; min-height: 34px; }
 }

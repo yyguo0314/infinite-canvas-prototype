@@ -305,7 +305,7 @@ window.PrototypeSpecs = (() => {
           visible.add(target);
           let pin = rule.pins.get(target);
           if (!pin) {
-            pin = button('§' + rule.number, 'ics-pin', event => {
+            pin = button(String(rule.number), 'ics-pin', event => {
               event.stopPropagation();
               select(rule, true);
             });
@@ -317,9 +317,12 @@ window.PrototypeSpecs = (() => {
           // Convert the clipped anchor to the unscaled screen padding box.
           const x = (point.right - bounds.left) * screen.offsetWidth / bounds.width - screen.clientLeft;
           const y = (point.top - bounds.top) * screen.offsetHeight / bounds.height - screen.clientTop;
-          const left = Math.max(0, Math.min(x - 6, screen.clientWidth - pin.offsetWidth));
+          // Overlap rounded corners slightly so the badge stays attached to its control.
+          const overlap = 9;
+          const left = Math.max(0, Math.min(x - overlap, screen.clientWidth - pin.offsetWidth));
+          const top = Math.max(0, Math.min(y - pin.offsetHeight + overlap, screen.clientHeight - pin.offsetHeight));
           pin.style.left = left + screen.scrollLeft + 'px';
-          pin.style.top = Math.max(0, y - pin.offsetHeight + 3) + screen.scrollTop + 'px';
+          pin.style.top = top + screen.scrollTop + 'px';
         }
         for (const [target, pin] of rule.pins) {
           if (visible.has(target)) continue;

@@ -84,14 +84,12 @@ window.PrototypeChangelog = (() => {
     tools.insertBefore(toggle, tools.querySelector('[data-review-drawer]'));
 
     const entries = items.map((item, index) => {
-      const number = 'Δ' + (index + 1);
+      const number = String(index + 1);
       const row = button('', 'icc-item', () => select(entry));
       row.dataset.kind = item.kind;
       const heading = element('strong', item.title);
-      const labels = Object.hasOwn(kinds, item.kind) ? kinds[item.kind].map(label => number + ' ' + label) : number;
-      const tag = element('span', labels, 'icc-kind');
-      heading.prepend(tag);
-      row.append(heading, element('span', item.summary));
+      if (Object.hasOwn(kinds, item.kind)) heading.append(element('span', kinds[item.kind], 'icc-kind'));
+      row.append(element('span', number, 'icc-number'), heading, element('span', item.summary));
       if (item.reason) row.append(element('small', ['原因 · ' + item.reason, 'Reason · ' + item.reason]));
       list.append(row);
       const entry = { ...item, row, number, pins: new Map() };
@@ -173,20 +171,24 @@ window.PrototypeChangelog = (() => {
             visible.add(target);
             let pin = entry.pins.get(target);
             if (!pin) {
-              pin = button(entry.number, 'icc-pin', event => {
+              pin = button('', 'icc-pin', event => {
                 event.stopPropagation();
                 select(entry, true);
               });
+              pin.append(element('span', entry.number, 'icc-number'));
               const label = entry.number + ' · ' + entry.title;
               bind(pin, '变更 ' + label, 'Change ' + label, 'aria-label');
               screen.append(pin);
               entry.pins.set(target, pin);
             }
-            // Keep badges inside large cards and above compact labels.
-            const inside = point.height > 3 * pin.offsetHeight;
-            const left = x - (inside ? pin.offsetWidth + 4 : 6);
+            // Anchor the visible number, then keep the whole touch target inside the screen.
+            const badge = pin.firstElementChild;
+            const inside = point.height > 3 * badge.offsetHeight;
+            const overlap = 9;
+            const left = (inside ? x - badge.offsetWidth - 4 : x - overlap) - badge.offsetLeft;
+            const top = (inside ? y + 4 : y - badge.offsetHeight + overlap) - badge.offsetTop;
             pin.style.left = Math.max(0, Math.min(left, screen.clientWidth - pin.offsetWidth)) + screen.scrollLeft + 'px';
-            pin.style.top = Math.max(0, inside ? y + 4 : y - pin.offsetHeight + 3) + screen.scrollTop + 'px';
+            pin.style.top = Math.max(0, Math.min(top, screen.clientHeight - pin.offsetHeight)) + screen.scrollTop + 'px';
           }
         }
         for (const [target, pin] of entry.pins) {

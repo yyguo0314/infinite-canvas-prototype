@@ -36,7 +36,7 @@
   - **Edit (`E`)** — Edit text in place. Changes are logged and reapplied when screens render again.
   - **Annotate (`A`)** — Attach notes to DOM elements, track revisions, resolutions, and deletions, and export feedback as Markdown for an AI agent.
   - **Specs (`S`)** — Attach business rules and edge cases to screen elements. Use the drawer footer to preview or copy a **Product Summary** in Markdown for requirements documents and review notes.
-  - **Changelog (`C`)** — Review what changed and why. Visible additions and updates get `Δ` badges. Removed items appear only in the drawer list. Pass the same release data to the product summary to include the changelog.
+  - **Changelog (`C`)** — Review what changed and why. Visible additions and updates have teal badges numbered to match the drawer. Removed items appear only in the drawer list. Pass the same release data to the product summary to include the changelog.
 
 The current browser saves notes and edit history in local storage. The HTML file itself contains no personal notes. Export the Markdown to share feedback. Storage policies for local files (`file://`) vary by browser.
 

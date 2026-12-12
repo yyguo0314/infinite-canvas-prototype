@@ -1,22 +1,30 @@
 :where([data-screen-id]) { position: relative; }
 [data-ics-active] .icr-pin, .ics-panel[hidden], .ics-list[hidden], .ics-status[hidden],
 .ics-list[hidden] ~ .ics-status, .ics-summary-text[hidden] { display: none !important; }
+.ics-pin, .ics-number {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 3px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--spec-mark, #ffd479);
+  color: var(--spec-mark-ink, #482b06);
+  font: 700 13px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
 .ics-pin {
   appearance: none;
   position: absolute;
   z-index: 9;
-  min-width: 29px;
-  height: 23px;
-  padding: 0 4px;
-  border: 1px solid var(--spec-mark-border, #945018);
-  border-radius: 5px;
-  color: var(--spec-mark-ink, #33200a);
-  background: var(--spec-mark, #ffdb9a);
-  font: 750 13px/1 system-ui, sans-serif;
+  border-color: var(--spec-mark-border, #fff);
+  box-shadow: 0 1px 4px rgb(54 33 0 / 22%);
   cursor: pointer;
   touch-action: manipulation;
 }
-.ics-pin:focus-visible { outline: 2px solid var(--spec-highlight, #ad651b); outline-offset: 2px; }
+.ics-pin:hover, .ics-pin:focus-visible { outline: 2px solid var(--spec-highlight, #ad651b); outline-offset: 2px; }
 [data-ics-highlight] { outline: 2px solid var(--spec-highlight, #ad651b); outline-offset: -2px; }
 .ics-panel {
   position: fixed;
@@ -59,18 +67,7 @@
 }
 .ics-rule:hover, .ics-rule[aria-current], .ics-close:hover { background: color-mix(in srgb, var(--spec-mark, #d98d2d) 15%, transparent); }
 .ics-panel :is(button, textarea):focus-visible { outline: 2px solid var(--spec-highlight, #ad651b); outline-offset: -2px; }
-.ics-number {
-  align-self: start;
-  display: grid;
-  place-items: center;
-  min-width: 22px;
-  min-height: 22px;
-  border-radius: 4px;
-  background: var(--spec-mark, #ffdb9a);
-  color: var(--spec-mark-ink, #33200a);
-  font-size: 12px;
-  font-weight: 750;
-}
+.ics-number { align-self: start; }
 .ics-rule-copy { display: grid; gap: 3px; font-size: 13px; overflow-wrap: anywhere; }
 .ics-rule-copy strong { font-size: 14px; }
 .ics-rule-copy small, .ics-status { color: var(--spec-muted, #626057); font-size: 12px; }

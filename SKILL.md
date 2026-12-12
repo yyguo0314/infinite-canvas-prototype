@@ -46,7 +46,7 @@ Include the following layers in a single `.html` file. Inline styles, scripts, a
 
 5. **Real-DOM Annotation & AI Feedback Loop — Shortcut `A`（DOM 批注与回流闭环）**
    - Mark major interactive blocks and controls with `data-proto-el="<id>"` and `data-selector="ScreenName > css.selector"`. Keep targets unique within a screen and reuse their identifiers across Canvas and Play.
-   - Hover to see the highlighted target and selector. Click to open a focused description field. A description is the only input. **保存**, Ctrl/Cmd+Enter, or leaving the composer saves a nonempty description and adds a numbered pin. Click a pin or **修改** in the drawer to change the description. Escape or **取消** discards the current draft.
+   - Hover to see the highlighted target and selector. Click to open a focused description field. A description is the only input. **保存**, Ctrl/Cmd+Enter, or leaving the composer saves a nonempty description and adds a violet numeric badge at the selected point. Use the same badge number in the drawer. Click a badge or **修改** in the drawer to change the description. Escape or **取消** discards the current draft.
    - **批注记录** provides positioning, editing, resolving, reopening, and removing. **历史** retains the original descriptions, revisions, state changes, and direct edits with timestamps. Deleted notes remain in history. History and current notes load from browser storage and survive switching modes, scenarios, and reopening the same page.
    - Keep export actions in a fixed drawer footer below the scrollable list. **预览导出** shows the exact Markdown text for checking or manual copying. **复制给 AI** is the primary action and copies open notes and text edits with their screen and DOM target. The history tab previews and copies the full history.
 
@@ -65,12 +65,12 @@ Include the following layers in a single `.html` file. Inline styles, scripts, a
    ```
 
 6. **Requirements Mode — Shortcut `S`（需求说明）**
-   - Declare static product intent, business rules, interaction triggers, and field or boundary cases. Give rules real DOM targets. Show them in a screen-grouped drawer and use numbered `§` badges to distinguish them from feedback pins.
+   - Declare static product intent, business rules, interaction triggers, and field or boundary cases. Give rules real DOM targets. Use matching amber badges with plain numbers on the screens and in the screen-grouped drawer.
    - Treat **说明** as mutually exclusive with **编辑** and **批注**. The current drawer closes when switching to the other review mode. While **说明** is active, screen clicks are reserved for inspection. A rule or badge click locates and highlights the target in Canvas or Play.
    - With product summary data, add **预览摘要** and **复制产品摘要** to the fixed drawer footer below the scrolling rules. The preview is read-only Markdown for product and engineering teams to paste into requirements or review notes. The copy action uses the same text and confirms success in the drawer. If clipboard access fails, open the preview, select its text, and prompt the reader to copy it manually.
 
 7. **Changelog — Shortcut `C`（版本变更高亮）**
-   - On iterations, give reviewers a short list of what changed and why. **变更 C** opens **本轮变更** with the version, optional date and counts for **全部 / 新增 / 调整 / 移除**. Numbered Δ badges and list entries locate the same visible control in Canvas and Play. Keep removed and unavailable items readable in the drawer.
+   - On iterations, give reviewers a short list of what changed and why. **变更 C** opens **本轮变更** with the version, optional date and counts for **全部 / 新增 / 调整 / 移除**. Match the teal numeric badges in Canvas and Play to the drawer numbers. Keep numbers stable across filters and show the change type separately in the drawer. Keep removed and unavailable items readable in the drawer.
    - Editing, annotation, annotation records, requirements, changes and the Play guide are mutually exclusive. Use the existing `prototype:review-activate` event when entering a mode. Close other modes and clear their highlights. While inspecting changes, keep product actions inactive and hide note and requirement pins. Escape closes the drawer and restores focus.
 
 ### Inline and Verify Components（单文件内嵌与同步）

@@ -270,7 +270,10 @@ window.PrototypeReview = (() => {
           actions.append(button(t('定位', 'Locate'), () => locateNote(n)), modify,
             button(n.status === 'open' ? t('解决', 'Resolve') : t('重开', 'Reopen'), () => append(n.status === 'open' ? 'resolve' : 'reopen', { note: n.id })),
             button(t('删除', 'Delete'), () => append('remove', { note: n.id })));
-          row.append(el('strong', '#' + n.number + (n.status === 'open' ? '' : t(' · 已解决', ' · Resolved'))), el('small', n.selector), el('p', n.text), actions);
+          const heading = el('div', undefined, 'icr-note-heading');
+          heading.append(el('strong', n.number, 'icr-number'), el('small', n.selector));
+          if (n.status === 'resolved') heading.append(el('small', t('已解决', 'Resolved'), 'icr-resolved'));
+          row.append(heading, el('p', n.text), actions);
           list.append(row);
         }
       }

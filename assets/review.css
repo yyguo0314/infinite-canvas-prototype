@@ -12,7 +12,7 @@
 [data-review-tools] { flex-wrap: nowrap; white-space: nowrap; }
 [data-review-tools] kbd { font: inherit; font-size: .9em; opacity: .8; }
 .icr-ui[hidden] { display: none !important; }
-.icr-button, .icr-pin {
+.icr-button {
   appearance: none;
   cursor: pointer;
   font: inherit;
@@ -24,7 +24,7 @@
 }
 :root[data-ic-theme] .icr-button:not(.icr-primary, [aria-pressed="true"]):hover { background: var(--ic-hover); }
 .icr-button[aria-pressed="true"], .icr-primary { background: var(--ic-accent, #202124); color: var(--ic-on-accent, white); }
-.icr-button:focus-visible, .icr-ui textarea:focus-visible, .icr-pin:focus-visible {
+.icr-button:focus-visible, .icr-ui textarea:focus-visible, .icr-pin:is(:hover, :focus-visible) {
   outline: 2px solid var(--ic-focus, #4f46e5);
   outline-offset: 2px;
 }
@@ -36,18 +36,29 @@
 }
 [data-icr-hover] { outline: 2px solid var(--ic-focus, #4f46e5); cursor: crosshair; }
 :where([data-screen-id]) { position: relative; }
+.icr-pin, .icr-number {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 3px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: #cfc6ff;
+  color: #35236b;
+  font: 700 13px/1 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
 .icr-pin {
+  appearance: none;
   position: absolute;
   z-index: 8;
   transform: translate(-50%, -50%);
-  min-width: 22px;
-  height: 22px;
-  padding: 0 4px;
-  border: 1px solid white;
-  border-radius: 20px;
-  font: 600 12px/1 system-ui, sans-serif;
-  color: white;
-  background: #4f46e5;
+  border-color: #fff;
+  box-shadow: 0 1px 4px rgb(53 35 107 / 22%);
+  cursor: pointer;
+  touch-action: manipulation;
 }
 .icr-panel, .icr-pop, .icr-tip, .icr-notice {
   position: fixed;
@@ -96,6 +107,9 @@
 .icr-panel article:last-child { border-bottom: 0; }
 .icr-panel article p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
 .icr-panel small { display: block; overflow-wrap: anywhere; color: var(--ic-muted, #52525b); }
+.icr-note-heading { display: flex; align-items: center; gap: 8px; }
+.icr-number { flex: none; }
+.icr-resolved { margin-inline-start: auto; white-space: nowrap; }
 .icr-pop {
   z-index: 10002;
   max-width: calc(100vw - 16px);
