@@ -34,11 +34,17 @@
 - **Scenario Switcher** — Switch between **Normal**, **Empty**, **Loading**, and retryable **Error** states, or add product-specific scenarios.
 - **Mutually exclusive review modes**
   - **Edit (`E`)** — Edit text in place. Changes are logged and reapplied when screens render again.
-  - **Annotate (`A`)** — Attach notes to DOM elements, track revisions, resolutions, and deletions, and export feedback as Markdown for an AI agent.
+  - **Annotate (`A`)** — Attach notes to elements. **Copy for AI** exports open notes with stable IDs, targets, original feedback and the direct text edit log.
   - **Specs (`S`)** — Attach business rules and edge cases to screen elements. Use the drawer footer to preview or copy a **Product Summary** in Markdown for requirements documents and review notes.
   - **Changelog (`C`)** — Review what changed and why. Visible additions and updates have teal badges numbered to match the drawer. Removed items appear only in the drawer list. Pass the same release data to the product summary to include the changelog.
 
-The current browser saves notes and edit history in local storage. The HTML file itself contains no personal notes. Export the Markdown to share feedback. Storage policies for local files (`file://`) vary by browser.
+### Revise and verify individual notes
+
+1. Copy the Markdown from **Notes** and tell your agent which notes to address. The agent adds their IDs to `noteIds` on the corresponding changelog items. [Integration example](SKILL.md#wire-the-changelog-into-the-html接入本轮变更)
+2. Reopen the same file in your browser. Notes marked **To verify** show what changed and why. Select **Show change** to try the control. Removed items show the reason for removal.
+3. Return to **Notes** and choose **Pass** or **Needs work** for each revision. Passing resolves the note. A failed check puts it back in the next AI export. **History** retains the changes and results across revisions.
+
+Notes and edit history live in browser storage. Keep the same browser profile, file path and prototype ID. Sharing the HTML includes the changelog and reference IDs. Personal feedback and verification history stay in the browser. Storage policies for local files (`file://`) vary by browser.
 
 ## Install or update
 

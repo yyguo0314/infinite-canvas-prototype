@@ -104,6 +104,7 @@ window.PrototypeChangelog = (() => {
       filters.append(tab);
     }
     if (!entries.length) list.append(element('p', ['本轮暂无变更。', 'No changes yet.']));
+    document.dispatchEvent(new CustomEvent('prototype:changelog', { detail: { version, items } }));
 
     function clearSelection() {
       ++revision;

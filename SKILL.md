@@ -47,14 +47,15 @@ Include the following layers in a single `.html` file. Inline styles, scripts, a
 5. **Real-DOM Annotation & AI Feedback Loop — Shortcut `A`（DOM 批注与回流闭环）**
    - Mark major interactive blocks and controls with `data-proto-el="<id>"` and `data-selector="ScreenName > css.selector"`. Keep targets unique within a screen and reuse their identifiers across Canvas and Play.
    - Hover to see the highlighted target and selector. Click to open a focused description field. A description is the only input. **保存**, Ctrl/Cmd+Enter, or leaving the composer saves a nonempty description and adds a violet numeric badge at the selected point. Use the same badge number in the drawer. Click a badge or **修改** in the drawer to change the description. Escape or **取消** discards the current draft.
-   - **批注记录** provides positioning, editing, resolving, reopening, and removing. **历史** retains the original descriptions, revisions, state changes, and direct edits with timestamps. Deleted notes remain in history. History and current notes load from browser storage and survive switching modes, scenarios, and reopening the same page.
-   - Keep export actions in a fixed drawer footer below the scrollable list. **预览导出** shows the exact Markdown text for checking or manual copying. **复制给 AI** is the primary action and copies open notes and text edits with their screen and DOM target. The history tab previews and copies the full history.
+   - **批注记录** shows each note as **待处理** (Open), **待复验** (To verify), or **已解决** (Resolved). A linked change includes the version, summary and reason. **定位改动** closes the drawer and highlights the changed control for testing. Reopen the drawer to record **通过** (Pass) or **未通过** (Needs work). **历史** keeps the changes and verdicts alongside note revisions, deletions and direct edits.
+   - Keep export actions in a fixed drawer footer below the scrollable list. **预览导出** shows the exact Markdown text for checking or manual copying. **复制给 AI** exports only notes awaiting work and the direct text edit log. Each **Note ID** is the original creation event ID and survives edits and reopening. The history tab previews and copies all events.
 
    ```markdown
    ## UI Prototype Annotations (For AI Coding Agent)
    File: prototype.html
 
    ### #1 · screen-auth
+   - Note ID: 61af576b332c4b26bff9d71d7a295de0
    - Selector: AuthScreen > button.btn-login-primary
    - Element: login-primary
    - Feedback: 将登录按钮文案改为「继续登录」，让用户知道下一步会进入登录流程。
@@ -269,17 +270,18 @@ const specs = PrototypeSpecs.mount({
 
 ### Wire the Changelog into the HTML（接入本轮变更）
 
-Inline [changelog.css](assets/changelog.css) and [changelog.js](assets/changelog.js) with the current review controls. Mount after review and requirements so **变更 <kbd>C</kbd>** appears between **说明 <kbd>S</kbd>** and **批注记录**. Share one release object with the optional product summary.
+Inline [changelog.css](assets/changelog.css) and [changelog.js](assets/changelog.js) with the current review controls. Mount review first, then requirements and changelog. The changelog passes its version and items to the mounted review component. Share the same release with the optional product summary.
 
 ```js
 const release = {
   version: 'v1.4',
   updatedAt: '2026-12-12',
   items: [{
-    screen: 'profile', target: 'tab-following', kind: 'added',
-    title: '我的关注',
-    summary: '在文章中关注来源后，个人页立即显示该来源。',
-    reason: '方便读者集中管理关注的来源。'
+    screen: 'screen-auth', target: 'login-primary', kind: 'changed',
+    title: '登录按钮',
+    summary: '按钮文案改为「继续登录」。',
+    reason: '让用户知道下一步将进入登录流程。',
+    noteIds: ['61af576b332c4b26bff9d71d7a295de0']
   }]
 };
 const specs = PrototypeSpecs.mount({ groups: specGroups, locate, summary: { ...productSummary, changelog: release } });
@@ -287,6 +289,8 @@ const changelog = PrototypeChangelog.mount({ ...release, locate, onToggle: layou
 ```
 
 - Set `kind` to `added`, `changed` or `removed`. Keep stable screen and target IDs for locating changes. A removed item stays in the list without a badge. Write the title, change and reason in business language. Passing `summary.changelog` appends **本轮变更记录** to the Markdown. Omit it to keep the previous summary.
+- Give each revision a new prototype `version` string. On each change, list the exact exported `Note ID` values it addresses in `noteIds`. One note can span multiple items and one item can address multiple notes. Omit the field for unrelated changes. Keep personal feedback in browser storage and IDs out of the product summary.
+- Review records one set of linked changes per note and version. Only the reviewer can pass a change. A failed check, a revised pending note or a reopened note returns to the next AI export. Reopening the same file does not queue the same changes again.
 - Use the host's asynchronous `locate(screenId, targetId)` to smoothly focus an available target. Reserve space for the open drawer in Canvas and Play using the optional `onToggle(active)` callback. Call `changelog.refresh()` after rendering, changing scenarios or switching views. Keep the drawer above a floating footer with `--review-panel-bottom`.
 - Exclude `[data-icc-active] [data-screen-id]` and `.icc-pin` from gesture capture. Verify filters, both navigation directions, missing targets, Escape and switching modes. Plain C must leave input controls, composition, repeated keys and modified shortcuts including Cmd+C and Ctrl+C alone.
 
@@ -303,8 +307,9 @@ const changelog = PrototypeChangelog.mount({ ...release, locate, onToggle: layou
 
 ## 3. Iteration Workflow（二次按批注修改规范）
 
-When the user pastes exported annotations back into chat:
-1. Locate the exact `data-selector` / `data-proto-el` elements in the existing `.html` file.
-2. Apply the open feedback and scoped direct edits. For direct edits, compare the before and after values against the current source to identify changes already applied or superseded by a later source revision.
-3. Keep the prototype identity and the identifiers of surviving targets. Open notes with removed targets stay in the drawer and history. Confirm each addressed annotation briefly with what changed.
-4. Update the version and current round's changes, sync the HTML, run `--check`, and verify the standalone file in the browser. Check that previous notes and edits survive reload.
+When the user pastes exported annotations back into chat, follow these steps.
+
+1. Match the screen, selector and element in the existing HTML. Respect the requested subset of notes. Treat the display number as a reading aid. For older exports without a Note ID, apply the requested changes and leave them unlinked.
+2. Apply the requested feedback and scoped direct edits. Compare each edit's before and after values with the source to skip edits already applied or superseded. Preserve the prototype ID, file path and identifiers of surviving controls.
+3. Wire the changelog after review if missing. Update the prototype version and record this round's actual changes with `noteIds`, summaries and reasons as above. For a removal, retain the original screen and target in the change entry. Leave untouched notes out of `noteIds`. Never write a reviewer verdict on the user's behalf.
+4. Sync the HTML, run `--check`, and exercise the changed controls in Play. Confirm each addressed note briefly. In the original browser, linked notes should await verification and untouched notes should remain in the AI export. Verify the old history still opens.

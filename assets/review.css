@@ -107,9 +107,33 @@
 .icr-panel article:last-child { border-bottom: 0; }
 .icr-panel article p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
 .icr-panel small { display: block; overflow-wrap: anywhere; color: var(--ic-muted, #52525b); }
-.icr-note-heading { display: flex; align-items: center; gap: 8px; }
+.icr-note-heading, .icr-change-heading { display: flex; align-items: center; gap: 8px; }
 .icr-number { flex: none; }
-.icr-resolved { margin-inline-start: auto; white-space: nowrap; }
+.icr-status, .icr-change-heading > :is(small, button) { margin-inline-start: auto; white-space: nowrap; }
+.icr-panel .icr-pending {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: #ffdf99;
+  color: #543207;
+  font-weight: 600;
+}
+.icr-change {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--ic-track, #f3f4f6);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.icr-change .icr-show-change {
+  border: 0;
+  padding: 4px;
+  color: var(--ic-accent, #356636);
+  background: transparent;
+  font-weight: 600;
+}
 .icr-pop {
   z-index: 10002;
   max-width: calc(100vw - 16px);

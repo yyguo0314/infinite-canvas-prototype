@@ -30,11 +30,14 @@ window.PrototypeReview = (() => {
     const pins = [];
     const labels = {
       create: ['新增', 'Added'], revise: ['修改描述', 'Revised'], resolve: ['解决', 'Resolved'],
-      reopen: ['重开', 'Reopened'], remove: ['删除', 'Deleted'], edit: ['直接编辑', 'Direct edit']
+      reopen: ['重开', 'Reopened'], remove: ['删除', 'Deleted'], edit: ['直接编辑', 'Direct edit'],
+      change: ['关联改动', 'Linked changes'], pass: ['复验通过', 'Verified'], fail: ['复验未通过', 'Needs work']
     };
+    const statuses = { open: ['待处理', 'Open'], pending: ['待复验', 'To verify'], resolved: ['已解决', 'Resolved'] };
     let notes, edits, timeline;
     let mode = '', view = 'notes', active = null, hovered = null, frame = 0;
     let storageIssue, noticeTimer, composingTarget, pinFrame;
+    let currentVersion, testingScreen, navigation = 0;
 
     function surface(tag, cls) {
       const node = el(tag, undefined, 'icr-ui ' + cls);
@@ -56,6 +59,13 @@ window.PrototypeReview = (() => {
       if (text !== storageIssue) noticeTimer = setTimeout(() => message(), 2800);
     }
 
+    function validChange(item) {
+      return item && ['added', 'changed', 'removed'].includes(item.kind) &&
+        typeof item.title === 'string' && item.title.trim() && typeof item.summary === 'string' &&
+        (item.reason == null || typeof item.reason === 'string') &&
+        (item.kind === 'removed' || (typeof item.screen === 'string' && typeof item.target === 'string'));
+    }
+
     function readEvent(key, raw) {
       try {
         const event = JSON.parse(raw);
@@ -67,6 +77,11 @@ window.PrototypeReview = (() => {
         } else if (event.kind === 'edit') {
           if (!hasStrings('screen', 'target') || !Array.isArray(event.changes) || !event.changes.every(c =>
             c && ['text', 'color'].includes(c.type) && typeof c.before === 'string' && typeof c.after === 'string')) throw Error();
+        } else if (event.kind === 'change') {
+          if (!hasStrings('note', 'version') || !Array.isArray(event.changes) ||
+              !event.changes.length || !event.changes.every(validChange)) throw Error();
+        } else if (event.kind === 'pass' || event.kind === 'fail') {
+          if (!hasStrings('note', 'changeId')) throw Error();
         } else if (!hasStrings('note') || (event.kind === 'revise' && !hasStrings('text'))) {
           throw Error();
         }
@@ -87,8 +102,7 @@ window.PrototypeReview = (() => {
       message();
     }
 
-    function append(kind, data) {
-      const id = Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8, '0')).join('');
+    function record(id, kind, data) {
       const time = Math.max(Date.now(), (timeline.at(-1)?.time || 0) + 1);
       const event = { ...data, kind, time, id };
       events.set(id, event);
@@ -98,7 +112,33 @@ window.PrototypeReview = (() => {
         storageIssue = ['部分记录仅保留在本页，关闭前请复制历史。', 'Some entries are only on this page. Copy your history before closing.'];
         message();
       }
+    }
+
+    function append(kind, data) {
+      const id = Array.from(crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8, '0')).join('');
+      record(id, kind, data);
       refresh();
+    }
+
+    // Keep a single snapshot per note and prototype version, even after a reload or a failed check.
+    function linkChanges({ version, items }) {
+      if (typeof version !== 'string' || !version.trim() || !Array.isArray(items)) return;
+      currentVersion = version;
+      const linked = new Map();
+      for (const item of items) {
+        if (!Array.isArray(item?.noteIds) || !validChange(item)) continue;
+        const { kind, title, summary, reason, screen, target } = item;
+        for (const noteId of new Set(item.noteIds)) {
+          const note = notes.get(noteId);
+          if (!note || note.status === 'deleted') continue;
+          const id = 'change/' + noteId + '/' + version;
+          if (events.has(id)) continue;
+          if (!linked.has(id)) linked.set(id, { note: noteId, version, changes: [] });
+          linked.get(id).changes.push({ kind, title, summary, reason, screen, target });
+        }
+      }
+      for (const [id, data] of linked) record(id, 'change', data);
+      if (linked.size) refresh();
     }
 
     function projectEvents() {
@@ -117,16 +157,29 @@ window.PrototypeReview = (() => {
             edits.set(key, patch);
           }
         } else if (event.kind === 'create') {
-          notes.set(event.id, { ...event, number: notes.size + 1, status: 'open' });
+          notes.set(event.id, { ...event, number: notes.size + 1, status: 'open', change: null });
         } else {
           const note = notes.get(event.note);
           if (!note || note.status === 'deleted') continue;
-          if (event.kind === 'revise') note.text = event.text;
+          if (event.kind === 'change') {
+            note.change = event;
+            if (note.status === 'open') note.status = 'pending';
+          } else if (event.kind === 'pass' || event.kind === 'fail') {
+            if (note.status !== 'pending' || note.change.id !== event.changeId) continue;
+            note.status = event.kind === 'pass' ? 'resolved' : 'open';
+          } else if (event.kind === 'revise') {
+            note.text = event.text;
+            if (note.status === 'pending') note.status = 'open';
+          }
           if (event.kind === 'resolve') note.status = 'resolved';
           if (event.kind === 'reopen') note.status = 'open';
           if (event.kind === 'remove') note.status = 'deleted';
         }
       }
+    }
+
+    function unresolved(note) {
+      return note.status === 'open' || note.status === 'pending';
     }
 
     const screenOf = node => node?.closest('[data-screen-id]');
@@ -140,9 +193,13 @@ window.PrototypeReview = (() => {
       return Math.max(start + inset, Math.min(end - inset, value));
     }
 
+    function isVisible(target) {
+      return target.isConnected && !target.closest('[hidden], [inert], [aria-hidden="true"]') &&
+        getComputedStyle(target).visibility === 'visible' && target.checkVisibility?.({ checkOpacity: true }) !== false;
+    }
+
     function positionPin({ screen, target, note, pin }) {
-      if (!target.isConnected || target.closest('[hidden], [inert], [aria-hidden="true"]') ||
-          getComputedStyle(target).visibility !== 'visible' || target.checkVisibility?.({ checkOpacity: true }) === false) return pin.remove();
+      if (!isVisible(target)) return pin.remove();
       const bounds = screen.getBoundingClientRect(), rect = target.getBoundingClientRect();
       let { left, right, top, bottom } = bounds;
       for (let parent = target.parentElement; parent && parent !== screen; parent = parent.parentElement) {
@@ -193,7 +250,9 @@ window.PrototypeReview = (() => {
       for (const { pin } of pins) pin.remove();
       pins.length = 0;
       for (const note of notes.values()) {
-        if (note.status !== 'open') continue;
+        if (!unresolved(note)) continue;
+        // Pins on nested elements can also intercept the click being tested.
+        if (testingScreen === note.screen) continue;
         for (const target of targets(note.screen, 'data-proto-el', note.target)) {
           const pin = button(String(note.number), e => {
             e.stopPropagation();
@@ -212,6 +271,15 @@ window.PrototypeReview = (() => {
     function historyLine(event, translate = t) {
       const note = notes.get(event.note || event.id);
       const title = note ? '#' + note.number + ' · ' + note.selector : event.target;
+      if (event.kind === 'change') {
+        const changes = event.changes.map(item => [
+          item.kind === 'removed' && translate('已移除', 'Removed'), item.title, item.summary, item.reason
+        ].filter(Boolean).join(' · '));
+        return [translate(...labels.change), event.version, title].join(' · ') + '\n' + changes.join('\n');
+      }
+      if (event.kind === 'pass' || event.kind === 'fail') {
+        return [translate(...labels[event.kind]), events.get(event.changeId)?.version, title].filter(Boolean).join(' · ');
+      }
       const detail = event.kind === 'edit'
         ? event.changes.map(c => (c.type === 'text' ? translate('文案：', 'Text: ') : translate('颜色：', 'Color: ')) +
           (c.before || translate('默认', 'Default')) + ' → ' + c.after).join('\n')
@@ -223,7 +291,13 @@ window.PrototypeReview = (() => {
       if (history) return [t('## 批注与编辑历史', '## Note and edit history'), ...timeline.map(e => new Date(e.time).toISOString() + ' ' + historyLine(e))].join('\n\n');
       const lines = ['## UI Prototype Annotations (For AI Coding Agent)', 'File: ' + location.pathname.split('/').at(-1)];
       for (const n of notes.values()) {
-        if (n.status === 'open') lines.push('### #' + n.number + ' · ' + n.screen, '- Selector: ' + n.selector + '\n- Element: ' + n.target + '\n- Feedback: ' + n.text);
+        if (n.status !== 'open') continue;
+        lines.push('### #' + n.number + ' · ' + n.screen, [
+          '- Note ID: ' + n.id,
+          '- Selector: ' + n.selector,
+          '- Element: ' + n.target,
+          '- Feedback: ' + n.text
+        ].join('\n'));
       }
       const direct = [];
       for (const event of timeline) {
@@ -236,10 +310,60 @@ window.PrototypeReview = (() => {
       return lines.join('\n\n');
     }
 
+    function changeDetails(note, item) {
+      const change = el('div', undefined, 'icr-change');
+      const title = el('div', undefined, 'icr-change-heading');
+      title.append(el('strong', note.change.version + ' · ' + item.title));
+      if (item.kind === 'removed') {
+        title.append(el('small', t('已移除', 'Removed')));
+      } else if (note.change.version === currentVersion) {
+        title.append(button(t('定位改动', 'Show change'), () => locateNote(note, item), 'icr-show-change'));
+      }
+      change.append(title, el('span', item.summary));
+      if (item.reason) change.append(el('small', t('原因 · ', 'Reason · ') + item.reason));
+      return change;
+    }
+
+    function noteRow(note) {
+      const row = el('article');
+      row.dataset.status = note.status;
+      const heading = el('div', undefined, 'icr-note-heading');
+      heading.append(el('strong', note.number, 'icr-number'), el('small', note.selector),
+        el('small', t(...statuses[note.status]), 'icr-status icr-' + note.status));
+      row.append(heading, el('p', note.text));
+
+      const changes = note.change?.changes || [];
+      for (const item of changes) row.append(changeDetails(note, item));
+
+      const actions = el('div', undefined, 'icr-actions');
+      const modify = button(t('修改', 'Edit'), () => compose(modify, note));
+      if (active?.note?.id === note.id && panel.contains(active.anchor)) active.anchor = modify;
+      if (note.status === 'pending' && note.change.version !== currentVersion) {
+        const version = note.change.version;
+        row.append(el('p', t('请打开 ' + version + ' 复验。', 'Open ' + version + ' to verify this change.')));
+        actions.append(button(t('退回修改', 'Send back'), () => append('reopen', { note: note.id })), modify);
+      } else if (note.status === 'pending') {
+        const result = { note: note.id, changeId: note.change.id };
+        actions.append(button(t('通过', 'Pass'), () => append('pass', result), 'icr-primary'),
+          button(t('未通过', 'Needs work'), () => append('fail', result)), modify);
+      } else {
+        const open = note.status === 'open';
+        const linkedTarget = changes.some(item => item.screen === note.screen && item.target === note.target);
+        if (!linkedTarget || note.change?.version !== currentVersion) {
+          actions.append(button(t('定位', 'Locate'), () => locateNote(note)));
+        }
+        actions.append(modify, button(open ? t('解决', 'Resolve') : t('重开', 'Reopen'),
+          () => append(open ? 'resolve' : 'reopen', { note: note.id })));
+      }
+      actions.append(button(t('删除', 'Delete'), () => append('remove', { note: note.id })));
+      row.append(actions);
+      return row;
+    }
+
     let preview = false;
     const listScroll = { notes: 0, history: 0 };
     function renderPanel() {
-      drawerButton.textContent = t('批注记录 ', 'Notes ') + [...notes.values()].filter(n => n.status === 'open').length;
+      drawerButton.textContent = t('批注记录 ', 'Notes ') + [...notes.values()].filter(unresolved).length;
       drawerButton.setAttribute('aria-expanded', String(!panel.hidden));
       if (panel.hidden) return;
       const history = view === 'history';
@@ -262,19 +386,8 @@ window.PrototypeReview = (() => {
           list.append(row);
         }
       } else {
-        for (const n of notes.values()) {
-          if (n.status === 'deleted') continue;
-          const row = el('article'), actions = el('div', undefined, 'icr-actions');
-          const modify = button(t('修改', 'Edit'), () => compose(modify, n));
-          if (active?.note?.id === n.id && panel.contains(active.anchor)) active.anchor = modify;
-          actions.append(button(t('定位', 'Locate'), () => locateNote(n)), modify,
-            button(n.status === 'open' ? t('解决', 'Resolve') : t('重开', 'Reopen'), () => append(n.status === 'open' ? 'resolve' : 'reopen', { note: n.id })),
-            button(t('删除', 'Delete'), () => append('remove', { note: n.id })));
-          const heading = el('div', undefined, 'icr-note-heading');
-          heading.append(el('strong', n.number, 'icr-number'), el('small', n.selector));
-          if (n.status === 'resolved') heading.append(el('small', t('已解决', 'Resolved'), 'icr-resolved'));
-          row.append(heading, el('p', n.text), actions);
-          list.append(row);
+        for (const note of notes.values()) {
+          if (note.status !== 'deleted') list.append(noteRow(note));
         }
       }
       if (!list.childElementCount) list.append(el('p', history ? t('暂无历史', 'No history yet') : t('暂无批注', 'No notes yet')));
@@ -308,13 +421,26 @@ window.PrototypeReview = (() => {
       else list.scrollTop = listScroll[view];
     }
 
-    async function locateNote(note) {
-      if (locate) await locate(note.screen, note.target);
-      renderScreens();
-      const target = [...targets(note.screen, 'data-proto-el', note.target)].find(n => n.getBoundingClientRect().width);
+    async function locateNote(note, change) {
+      const { screen, target: targetId } = change || note;
+      const request = ++navigation;
+      try {
+        if (locate) await locate(screen, targetId);
+      } catch {
+        if (request === navigation) message(['暂时无法定位，请重试。', 'Could not locate the element. Try again.']);
+        return;
+      }
+      if (request !== navigation || panel.hidden) return;
+      const target = [...targets(screen, 'data-proto-el', targetId)].find(n => isVisible(n) && n.getBoundingClientRect().width);
       if (!target) return message(['当前场景找不到该元素，记录已保留', 'Element unavailable in this scenario. Your note is saved.']);
+      if (change) {
+        toggleDrawer();
+        testingScreen = screen;
+        target.focus({ preventScroll: true });
+      }
+      renderScreens();
       if (!locate) target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
-      const pin = screenOf(target).querySelector('[data-note="' + CSS.escape(note.id) + '"]');
+      const pin = !change && screenOf(target).querySelector('[data-note="' + CSS.escape(note.id) + '"]');
       (pin || target).animate([{ outline: '4px solid #4f46e5' }, { outline: '0 solid transparent' }], 900);
     }
 
@@ -326,6 +452,7 @@ window.PrototypeReview = (() => {
     }
 
     function toggleDrawer() {
+      ++navigation;
       finish(true);
       panel.hidden = !panel.hidden;
       if (!panel.hidden) {
@@ -423,6 +550,11 @@ window.PrototypeReview = (() => {
     }
 
     function setMode(next) {
+      ++navigation;
+      if (testingScreen) {
+        testingScreen = null;
+        renderScreens();
+      }
       finish(true);
       clearHover();
       mode = mode === next ? '' : next;
@@ -450,6 +582,7 @@ window.PrototypeReview = (() => {
     }
     tools.append(editButton, noteButton, drawerButton);
     document.addEventListener('prototype:languagechange', renderPanel);
+    document.addEventListener('prototype:changelog', event => linkChanges(event.detail));
     document.addEventListener(activationEvent, event => {
       if (['edit', 'note', 'notes'].includes(event.detail)) return;
       setMode('');
