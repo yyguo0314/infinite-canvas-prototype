@@ -32,7 +32,7 @@ Include the following layers in a single `.html` file. Inline styles, scripts, a
    - Offer **流程导览** in Play for a short review path with steps that prepare the real screens and scenarios. Start with the guide closed so the prototype is immediately interactive.
 
 3. **Scenario State Switcher（多场景状态切换）**
-   - Include a top toolbar segmented control with **正常态 (Normal)** | **空态 (Empty)** | **加载态 (Loading)** | **错误态 (Error)**.
+   - Include a top toolbar segmented control with **默认 (Normal)** | **无内容 (Empty)** | **加载中 (Loading)** | **异常 (Error)**.
    - **Normal** uses realistic domain data.
    - **Empty** explains why there is no content and offers a working next step suitable for the product.
    - **Loading** uses pulsing skeletons that match the final content geometry.
