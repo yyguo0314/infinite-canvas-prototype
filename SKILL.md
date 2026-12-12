@@ -1,6 +1,6 @@
 ---
 name: infinite-canvas-prototype
-description: Build or iterate on single-file interactive HTML product prototypes with a grouped canvas, page directory, clickable flows, visual overviews, guided Play demos, scenarios, requirements, product summaries, copy editing, and persistent review notes.
+description: Build or iterate on single-file interactive HTML product prototypes with a grouped canvas, page directory, clickable flows, visual overviews, guided Play demos, scenarios, requirements, version change highlights, product summaries, copy editing, and persistent review notes.
 ---
 
 # Infinite Canvas Interactive Prototype Skill（无限画布交互原型技能）
@@ -11,7 +11,7 @@ Build high-fidelity, runnable product prototypes in a single self-contained `.ht
 
 ## 1. Core Architecture（核心架构约定）
 
-Include these six layers in a single `.html` file. Inline styles, scripts, and assets so the prototype opens directly with zero build steps.
+Include the following layers in a single `.html` file. Inline styles, scripts, and assets so the prototype opens directly with zero build steps.
 
 1. **Infinite Canvas Viewport（无限画布层）**
    - Dot-grid background (`radial-gradient`), smooth mouse-drag panning on empty space, cursor-centered wheel zooming (`35%`–`150%`), and bottom-left zoom controls (`-` / `%` / `+` / `适配全览 Fit`).
@@ -64,6 +64,36 @@ Include these six layers in a single `.html` file. Inline styles, scripts, and a
    - Declare static product intent, business rules, interaction triggers, and field or boundary cases. Give rules real DOM targets. Show them in a screen-grouped drawer and use numbered `§` badges to distinguish them from feedback pins.
    - Treat **说明** as mutually exclusive with **编辑** and **批注**. The current drawer closes when switching to the other review mode. While **说明** is active, screen clicks are reserved for inspection. A rule or badge click locates and highlights the target in Canvas or Play.
    - With product summary data, add **预览摘要** and **复制产品摘要** to the fixed drawer footer below the scrolling rules. The preview is read-only Markdown for product and engineering teams to paste into requirements or review notes. The copy action uses the same text and confirms success in the drawer. If clipboard access fails, open the preview, select its text, and prompt the reader to copy it manually.
+
+7. **Changelog — Shortcut `C`（版本变更高亮）**
+   - On iterations, give reviewers a short list of what changed and why. **变更 C** opens **本轮变更** with the version, optional date and counts for **全部 / 新增 / 调整 / 移除**. Numbered Δ badges and list entries locate the same visible control in Canvas and Play. Keep removed and unavailable items readable in the drawer.
+   - Editing, annotation, annotation records, requirements, changes and the Play guide are mutually exclusive. Use the existing `prototype:review-activate` event when entering a mode. Close other modes and clear their highlights. While inspecting changes, keep product actions inactive and hide note and requirement pins. Escape closes the drawer and restores focus.
+
+### Inline and Verify Components（单文件内嵌与同步）
+
+Use [inline-assets.mjs](scripts/inline-assets.mjs) when generating or upgrading a prototype. It runs with Node.js built-ins only. Keep host code and embedded images outside managed blocks. For a new file, put each opening marker on a line of its own in a dedicated style or script tag. Put scripts after the markup and before host initialization.
+
+```html
+<style>
+/* @inline:assets/review.css */
+/* @inline:assets/specs.css */
+/* @inline:assets/changelog.css */
+</style>
+<script>
+// @inline:assets/review.js
+// @inline:assets/specs.js
+// @inline:assets/changelog.js
+</script>
+```
+
+```sh
+node scripts/inline-assets.mjs prototype.html
+node scripts/inline-assets.mjs prototype.html --out review.html
+node scripts/inline-assets.mjs --check prototype.html
+```
+
+- The first run expands placeholders and adds matching `@end-inline:assets/…` comments. A bare opening marker may precede only another opening marker, the enclosing closing tag, or end of file, allowing blank lines. To wrap existing code, add **both** markers around each asset first.
+- Edit components in `assets/`, sync in place or use `--out` for a separate file, then run `--check` on the exact file being delivered. Check is read-only and must exit 0. Fix stale content by syncing. Repair missing, crossed or nested markers before retrying. Only repository-relative CSS and JS paths under `assets/` are accepted. Avoid literal HTML closing tags inside assets.
 
 ### Wire the Flow Component into the HTML（接入流程连线）
 
@@ -144,6 +174,29 @@ const specs = PrototypeSpecs.mount({
 - Reuse the host's asynchronous `locate(screenId, targetId)`. Resolve after switching to the target screen and bringing the element into view. The host can reveal a scenario-specific element when the rule is selected. The drawer keeps rules readable when a target is absent. Call `specs.refresh()` after view, scenario, or screen DOM changes. Use the optional `onToggle(active)` callback when the host needs to reposition the canvas or Play screen around the drawer.
 - Exclude `[data-ics-active] [data-screen-id]` and `.ics-pin` from canvas gesture capture. Use `--review-panel-bottom` to clear any floating host toolbar. Check that `S` leaves text inputs and IME composition alone and that switching to **编辑** or **批注** closes the spec drawer.
 
+### Wire the Changelog into the HTML（接入本轮变更）
+
+Inline [changelog.css](assets/changelog.css) and [changelog.js](assets/changelog.js) with the current review controls. Mount after review and requirements so **变更 <kbd>C</kbd>** appears between **说明 <kbd>S</kbd>** and **批注记录**. Share one release object with the optional product summary.
+
+```js
+const release = {
+  version: 'v1.4',
+  updatedAt: '2026-12-12',
+  items: [{
+    screen: 'profile', target: 'tab-following', kind: 'added',
+    title: '我的关注',
+    summary: '在文章中关注来源后，个人页立即显示该来源。',
+    reason: '方便读者集中管理关注的来源。'
+  }]
+};
+const specs = PrototypeSpecs.mount({ groups: specGroups, locate, summary: { ...productSummary, changelog: release } });
+const changelog = PrototypeChangelog.mount({ ...release, locate, onToggle: layoutReview });
+```
+
+- Set `kind` to `added`, `changed` or `removed`. Keep stable screen and target IDs for locating changes. A removed item stays in the list without a badge. Write the title, change and reason in business language. Passing `summary.changelog` appends **本轮变更记录** to the Markdown. Omit it to keep the previous summary.
+- Use the host's asynchronous `locate(screenId, targetId)` to smoothly focus an available target. Reserve space for the open drawer in Canvas and Play using the optional `onToggle(active)` callback. Call `changelog.refresh()` after rendering, changing scenarios or switching views. Keep the drawer above a floating footer with `--review-panel-bottom`.
+- Exclude `[data-icc-active] [data-screen-id]` and `.icc-pin` from gesture capture. Verify filters, both navigation directions, missing targets, Escape and switching modes. Plain C must leave input controls, composition, repeated keys and modified shortcuts including Cmd+C and Ctrl+C alone.
+
 ---
 
 ## 2. Visual Design Discipline（产品视觉与品质底线）
@@ -151,7 +204,7 @@ const specs = PrototypeSpecs.mount({
 - Choose the visual theme, typography, colors and component style for the actual product and its audience.
 - Use a clear visual hierarchy and realistic domain copy. Replace placeholder `Lorem ipsum` and connect every actionable button to working behavior.
 - Show messages and confirmations in the prototype UI using toasts or modals. Avoid browser-native `alert()`, `confirm()`, and `prompt()`.
-- Keep the top toolbar on one line with horizontal scrolling where needed. Show uppercase `<kbd>` hints beside **编辑 E**, **批注 A**, and **说明 S**.
+- Keep the top toolbar on one line with horizontal scrolling where needed. Show uppercase `<kbd>` hints beside **编辑 E**, **批注 A**, **说明 S** and **变更 C**.
 
 ---
 
@@ -161,3 +214,4 @@ When the user pastes exported annotations back into chat:
 1. Locate the exact `data-selector` / `data-proto-el` elements in the existing `.html` file.
 2. Apply the open feedback and scoped direct edits. For direct edits, compare the before and after values against the current source to identify changes already applied or superseded by a later source revision.
 3. Keep the prototype identity and the identifiers of surviving targets. Open notes with removed targets stay in the drawer and history. Confirm each addressed annotation briefly with what changed.
+4. Update the version and current round's changes, sync the HTML, run `--check`, and verify the standalone file in the browser. Check that previous notes and edits survive reload.

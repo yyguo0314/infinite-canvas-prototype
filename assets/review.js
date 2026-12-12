@@ -270,7 +270,10 @@ window.PrototypeReview = (() => {
     function toggleDrawer() {
       finish(true);
       panel.hidden = !panel.hidden;
-      if (!panel.hidden) document.dispatchEvent(new CustomEvent(activationEvent, { detail: 'notes' }));
+      if (!panel.hidden) {
+        setMode('');
+        document.dispatchEvent(new CustomEvent(activationEvent, { detail: 'notes' }));
+      }
       renderPanel();
     }
 
@@ -323,6 +326,7 @@ window.PrototypeReview = (() => {
 
     function compose(anchor, note, point) {
       finish(true);
+      if (!mode && panel.hidden) document.dispatchEvent(new CustomEvent(activationEvent, { detail: 'note' }));
       const input = el('textarea');
       input.setAttribute('aria-label', '批注描述');
       input.placeholder = '描述需要修改的地方';
@@ -363,6 +367,10 @@ window.PrototypeReview = (() => {
       finish(true);
       clearHover();
       mode = mode === next ? '' : next;
+      if (mode && !panel.hidden) {
+        panel.hidden = true;
+        renderPanel();
+      }
       document.documentElement.dataset.icrMode = mode;
       editButton.setAttribute('aria-pressed', String(mode === 'edit'));
       noteButton.setAttribute('aria-pressed', String(mode === 'note'));
@@ -383,7 +391,7 @@ window.PrototypeReview = (() => {
     }
     tools.append(editButton, noteButton, drawerButton);
     document.addEventListener(activationEvent, event => {
-      if (event.detail !== 'spec') return;
+      if (['edit', 'note', 'notes'].includes(event.detail)) return;
       setMode('');
       if (panel.hidden) return;
       panel.hidden = true;

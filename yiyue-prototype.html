@@ -16,6 +16,7 @@
   --spec-muted: #b8c2b4;
   --spec-mark: #ebc68e;
   --spec-highlight: #ebc68e;
+  --change-highlight: #79e1d4;
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
@@ -348,6 +349,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
 }
 
 
+/* @inline:assets/flows.css */
 .icf-flow-layer {
   position: absolute;
   inset: 0;
@@ -393,7 +395,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
   outline: 2px solid var(--flow-accent, #4f46e5);
   outline-offset: 2px;
 }
+/* @end-inline:assets/flows.css */
 
+/* @inline:assets/preview-hints.css */
 [data-icp-hint] {
   outline: 2px solid var(--preview-hint-accent, #4f46e5);
   outline-offset: -2px;
@@ -405,7 +409,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
 @media (prefers-reduced-motion: reduce) {
   [data-icp-hint] { animation: none; }
 }
+/* @end-inline:assets/preview-hints.css */
 
+/* @inline:assets/review.css */
 /* Review controls are independent of the prototype's product theme. */
 [data-review-tools], .icr-actions {
   display: flex;
@@ -539,7 +545,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
   font: 12px ui-monospace, monospace;
 }
 .icr-notice { bottom: 16px; left: 50%; transform: translateX(-50%); padding: 8px 14px; z-index: 10003; }
+/* @end-inline:assets/review.css */
 
+/* @inline:assets/style-overview.css */
 .ico-card {
   pointer-events: auto;
   background: var(--style-overview-surface, Canvas);
@@ -554,7 +562,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
 .ico-palette { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0; margin: 0; list-style: none; }
 .ico-palette > li { display: grid; gap: 3px; min-width: 0; font-size: 11px; }
 .ico-swatch { height: 23px; border: 1px solid color-mix(in srgb, currentColor 21%, transparent); border-radius: 6px; }
+/* @end-inline:assets/style-overview.css */
 
+/* @inline:assets/specs.css */
 :where([data-screen-id]) { position: relative; }
 [data-ics-active] .icr-pin, .ics-panel[hidden], .ics-list[hidden], .ics-status[hidden],
 .ics-list[hidden] ~ .ics-status, .ics-summary-text[hidden] { display: none !important; }
@@ -657,6 +667,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
 @media (max-width: 670px) {
   .ics-panel { top: auto; height: min(300px, 42dvh); }
 }
+/* @end-inline:assets/specs.css */
 
 /* Dark theme scoped to this prototype's inlined review controls. */
 [data-review-tools], .icr-ui { color: #e9eee5; }
@@ -671,6 +682,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
 .icr-ui textarea { color: #e9eee5; background: #181e18; border-color: #596956; }
 
 .reader-app .article-actions { display: flex; align-items: center; gap: 8px; }
+/* @inline:assets/canvas-nav.css */
 .icn-section {
   position: absolute;
   pointer-events: none;
@@ -735,7 +747,9 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
   background: color-mix(in srgb, var(--canvas-nav-accent, #575c9b) 15%, var(--canvas-nav-surface, #fff));
 }
 .icn-directory button:focus-visible { outline: 2px solid var(--canvas-nav-accent, #575c9b); outline-offset: -2px; }
+/* @end-inline:assets/canvas-nav.css */
 
+/* @inline:assets/walkthrough.css */
 .icw-button {
   appearance: none;
   border: 1px solid var(--walkthrough-border, #d9dce4);
@@ -753,7 +767,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
 .icw-button:disabled { opacity: .46; cursor: default; }
 .icw-button:focus-visible { outline: 2px solid var(--walkthrough-accent, #7954bb); outline-offset: 2px; }
 .icw-panel[hidden], .icw-toggle[hidden],
-:is([data-icr-mode="edit"], [data-icr-mode="note"], [data-ics-active]) .icw-toggle,
+:is([data-icr-mode="edit"], [data-icr-mode="note"], [data-ics-active], [data-icc-active]) .icw-toggle,
 body:has([data-review-drawer][aria-expanded="true"]) .icw-toggle { display: none; }
 .icw-panel {
   position: fixed;
@@ -792,7 +806,88 @@ body:has([data-review-drawer][aria-expanded="true"]) .icw-toggle { display: none
   .icw-panel { grid-template-columns: minmax(0, 1fr); gap: 7px; }
   .icw-actions { justify-content: flex-end; }
 }
+/* @end-inline:assets/walkthrough.css */
 
+/* @inline:assets/changelog.css */
+:where([data-screen-id]) { position: relative; }
+[data-icc-active] :is(.icr-pin, .ics-pin), .icc-panel[hidden], .icc-item[hidden], .icc-status:empty { display: none !important; }
+.icc-pin, .icc-kind {
+  border-radius: 5px;
+  background: var(--change-mark, #99eadf);
+  color: #073d3a;
+  font: 750 12px/1 system-ui, sans-serif;
+}
+.icc-pin {
+  appearance: none;
+  position: absolute;
+  z-index: 9;
+  border: 1px solid #11736b;
+  min-width: 32px;
+  height: 24px;
+  padding: 0 5px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+[data-icc-highlight], .icc-panel button:focus-visible, .icc-pin:focus-visible {
+  outline: 2px solid var(--change-highlight, #087c76);
+  outline-offset: -2px;
+}
+.icc-panel {
+  position: fixed;
+  z-index: 10001;
+  top: var(--review-panel-top, 64px);
+  right: 10px;
+  bottom: var(--review-panel-bottom, 12px);
+  width: min(344px, calc(100vw - 20px));
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--spec-border, #d7d5cf);
+  border-radius: 12px;
+  background: var(--spec-surface, #fff);
+  color: var(--spec-ink, #262622);
+  font: 14px/1.5 system-ui, sans-serif;
+}
+.icc-panel > header, .icc-filters { display: flex; align-items: center; gap: 8px; padding: 11px 14px; }
+.icc-panel h2 { margin: 0; font-size: 16px; flex: none; }
+.icc-panel header span, .icc-status, .icc-item small { font-size: 12px; color: var(--spec-muted, #626057); }
+.icc-panel button {
+  appearance: none;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  padding: 5px;
+}
+.icc-panel .icc-close { margin-left: auto; flex: none; padding: 4px 9px; border: 1px solid var(--spec-border, #d7d5cf); }
+.icc-filters { gap: 4px; padding: 0 12px 10px; border-bottom: 1px solid var(--spec-border, #d7d5cf); }
+.icc-filter { flex: 1; white-space: nowrap; }
+.icc-panel button:hover, .icc-item[aria-current] { background: color-mix(in srgb, var(--change-highlight, #087c76) 13%, transparent); }
+.icc-panel .icc-filter[aria-pressed="true"] { background: var(--change-mark, #99eadf); color: #073d3a; font-weight: 700; }
+.icc-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 6px; }
+.icc-panel .icc-item {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  padding: 10px 9px;
+  text-align: start;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.icc-item strong { display: flex; align-items: baseline; gap: 7px; font-size: 14px; }
+.icc-kind { flex: none; padding: 4px 6px; }
+.icc-item[data-kind="changed"] .icc-kind { color: #173959; background: #b6daff; }
+.icc-item[data-kind="removed"] .icc-kind { color: #672c35; background: #ffd0d5; }
+.icc-status { margin: 0; padding: 8px 14px; border-top: 1px solid var(--spec-border, #d7d5cf); }
+@media (max-width: 670px) {
+  .icc-panel { top: auto; height: min(300px, 42dvh); }
+  .icc-pin { min-width: 44px; height: 34px; font-size: 18px; }
+}
+/* @end-inline:assets/changelog.css */
 </style>
 </head>
 <body>
@@ -879,8 +974,8 @@ function createCanvas({ onScenario, onVisibility } = {}) {
   let fitOnResize = true;
   let drag;
   let transitionTimer;
-  const specDrawer = () => document.querySelector('.ics-panel:not([hidden])');
-  const reviewDrawer = () => specDrawer() || document.querySelector('.icr-panel:not([hidden])');
+  const inspectionDrawer = () => document.querySelector(':is(.ics-panel, .icc-panel):not([hidden])');
+  const reviewDrawer = () => inspectionDrawer() || document.querySelector('.icr-panel:not([hidden])');
   const canvas = {
     navigate, locate, fitToBounds, setScenario, layoutReview, onLayout: null,
     get view() { return mode; },
@@ -928,7 +1023,7 @@ function createCanvas({ onScenario, onVisibility } = {}) {
     }
     const width = right - left;
     const height = bottom - top;
-    const drawer = specDrawer();
+    const drawer = inspectionDrawer();
     if (drawer) {
       const { frame, scale } = frameFor(width, height, play ? 8 : 20, 1, drawer);
       if (!(scale > 0)) return;
@@ -1053,7 +1148,7 @@ function createCanvas({ onScenario, onVisibility } = {}) {
     if (!slot) return;
     if (mode === 'play') {
       navigate(id);
-    } else if (fitScreen || specDrawer()) {
+    } else if (fitScreen || inspectionDrawer()) {
       if (fitScreen) screen = id;
       const card = slot.querySelector('.cs-phone');
       await fitToBounds({ left: slot.offsetLeft, top: slot.offsetTop + card.offsetTop, width: card.offsetWidth, height: card.offsetHeight }, 1);
@@ -1094,6 +1189,7 @@ function createCanvas({ onScenario, onVisibility } = {}) {
     zoom(scale, viewport.clientWidth / 2, viewport.clientHeight / 2);
   });
   viewport.addEventListener('wheel', e => {
+    if (e.target.closest('[data-icc-active] [data-screen-id], .icc-pin')) return;
     if (mode !== 'canvas' || (e.target.closest('[data-screen-id]') && !e.ctrlKey && !e.metaKey)) return;
     e.preventDefault();
     const bounds = viewport.getBoundingClientRect();
@@ -1140,6 +1236,7 @@ function createCanvas({ onScenario, onVisibility } = {}) {
 }
 
 
+// @inline:assets/flows.js
 // Inline this file after the canvas markup.
 window.PrototypeFlows = (() => {
   let sequence = 0;
@@ -1432,7 +1529,9 @@ window.PrototypeFlows = (() => {
 
   return { mount };
 })();
+// @end-inline:assets/flows.js
 
+// @inline:assets/preview-hints.js
 // Inline this file after the prototype's markup.
 window.PrototypePreviewHints = (() => {
   let highlighted = [];
@@ -1484,7 +1583,9 @@ window.PrototypePreviewHints = (() => {
 
   return { show, clear };
 })();
+// @end-inline:assets/preview-hints.js
 
+// @inline:assets/review.js
 // Inline this file once, after the prototype's markup.
 window.PrototypeReview = (() => {
   const activationEvent = 'prototype:review-activate';
@@ -1757,7 +1858,10 @@ window.PrototypeReview = (() => {
     function toggleDrawer() {
       finish(true);
       panel.hidden = !panel.hidden;
-      if (!panel.hidden) document.dispatchEvent(new CustomEvent(activationEvent, { detail: 'notes' }));
+      if (!panel.hidden) {
+        setMode('');
+        document.dispatchEvent(new CustomEvent(activationEvent, { detail: 'notes' }));
+      }
       renderPanel();
     }
 
@@ -1810,6 +1914,7 @@ window.PrototypeReview = (() => {
 
     function compose(anchor, note, point) {
       finish(true);
+      if (!mode && panel.hidden) document.dispatchEvent(new CustomEvent(activationEvent, { detail: 'note' }));
       const input = el('textarea');
       input.setAttribute('aria-label', '批注描述');
       input.placeholder = '描述需要修改的地方';
@@ -1850,6 +1955,10 @@ window.PrototypeReview = (() => {
       finish(true);
       clearHover();
       mode = mode === next ? '' : next;
+      if (mode && !panel.hidden) {
+        panel.hidden = true;
+        renderPanel();
+      }
       document.documentElement.dataset.icrMode = mode;
       editButton.setAttribute('aria-pressed', String(mode === 'edit'));
       noteButton.setAttribute('aria-pressed', String(mode === 'note'));
@@ -1870,7 +1979,7 @@ window.PrototypeReview = (() => {
     }
     tools.append(editButton, noteButton, drawerButton);
     document.addEventListener(activationEvent, event => {
-      if (event.detail !== 'spec') return;
+      if (['edit', 'note', 'notes'].includes(event.detail)) return;
       setMode('');
       if (panel.hidden) return;
       panel.hidden = true;
@@ -1967,7 +2076,9 @@ window.PrototypeReview = (() => {
 
   return { mount };
 })();
+// @end-inline:assets/review.js
 
+// @inline:assets/style-overview.js
 // Inline this file after the canvas markup.
 window.PrototypeStyleOverview = (() => {
   function element(tag, text, className) {
@@ -2003,7 +2114,9 @@ window.PrototypeStyleOverview = (() => {
 
   return { mount };
 })();
+// @end-inline:assets/style-overview.js
 
+// @inline:assets/specs.js
 // Inline this file once, after the prototype's markup.
 window.PrototypeSpecs = (() => {
   const screenSelector = '[data-screen-id]';
@@ -2048,7 +2161,7 @@ window.PrototypeSpecs = (() => {
     return right > left && bottom > top ? { right, top } : null;
   }
 
-  function formatSummary({ title, description, sections = [], flows = [], scenarios = [], walkthrough = [] }, ruleGroups) {
+  function formatSummary({ title, description, sections = [], flows = [], scenarios = [], walkthrough = [], changelog }, ruleGroups) {
     const prose = value => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
     const section = (level, heading, body) => body && (heading ? `${level} ${heading}\n\n${body}` : body);
     const pageTitles = new Map();
@@ -2098,6 +2211,14 @@ window.PrototypeSpecs = (() => {
       return name ? [`${index + 1}. **${name}**${point ? ' · ' + point : ''}`] : [];
     });
 
+    const kinds = { added: '新增', changed: '调整', removed: '移除' };
+    const changes = (changelog?.items || []).flatMap(item => {
+      const name = prose(item.title);
+      if (!name || !Object.hasOwn(kinds, item.kind)) return [];
+      const detail = prose(item.summary), reason = prose(item.reason);
+      return [`- **${kinds[item.kind]} · ${name}**${detail ? ' ' + detail : ''}${reason ? '\n  - **原因** ' + reason : ''}`];
+    });
+
     const name = prose(title);
     return [
       name && `# ${name}`, prose(description),
@@ -2105,7 +2226,8 @@ window.PrototypeSpecs = (() => {
       section('##', '页面流转路径', paths.join('\n')),
       section('##', '覆盖场景状态', states.join('\n')),
       section('##', '核心业务与交互规则', requirements.join('\n\n')),
-      section('##', '评审演示路径', steps.join('\n'))
+      section('##', '评审演示路径', steps.join('\n')),
+      section('##', ['本轮变更记录', prose(changelog?.version)].filter(Boolean).join(' · '), changes.join('\n'))
     ].filter(Boolean).join('\n\n');
   }
 
@@ -2194,7 +2316,7 @@ window.PrototypeSpecs = (() => {
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-keyshortcuts', 'S');
     toggle.setAttribute('aria-controls', panel.id);
-    tools.insertBefore(toggle, tools.querySelector('[data-review-drawer]'));
+    tools.insertBefore(toggle, tools.querySelector('.icc-toggle, [data-review-drawer]'));
 
     const rules = [];
     const ruleGroups = [];
@@ -2351,8 +2473,253 @@ window.PrototypeSpecs = (() => {
 
   return { mount };
 })();
+// @end-inline:assets/specs.js
 
 
+// @inline:assets/changelog.js
+// Inline this file once, after the prototype's markup.
+window.PrototypeChangelog = (() => {
+  const activationEvent = 'prototype:review-activate';
+  const kinds = { added: '新增', changed: '调整', removed: '移除' };
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function button(label, className, action) {
+    const node = element('button', label, className);
+    node.type = 'button';
+    node.addEventListener('click', action);
+    return node;
+  }
+
+  // Clip the badge anchor to the screen and any inner scrolling containers.
+  function position(target) {
+    if (target.closest('[hidden], [inert], [aria-hidden="true"]') ||
+        getComputedStyle(target).visibility !== 'visible' || target.checkVisibility?.({ checkOpacity: true }) === false) return;
+    const screen = target.closest('[data-screen-id]');
+    const bounds = screen.getBoundingClientRect();
+    const rect = target.getBoundingClientRect();
+    let left = Math.max(rect.left, bounds.left), right = Math.min(rect.right, bounds.right);
+    let top = Math.max(rect.top, bounds.top), bottom = Math.min(rect.bottom, bounds.bottom);
+    for (let parent = target.parentElement; parent && parent !== screen; parent = parent.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(parent);
+      if (overflowX === 'visible' && overflowY === 'visible') continue;
+      const box = parent.getBoundingClientRect();
+      if (overflowX !== 'visible') {
+        left = Math.max(left, box.left);
+        right = Math.min(right, box.right);
+      }
+      if (overflowY !== 'visible') {
+        top = Math.max(top, box.top);
+        bottom = Math.min(bottom, box.bottom);
+      }
+    }
+    if (right <= left || bottom <= top) return;
+    return {
+      screen,
+      x: (right - bounds.left) * screen.offsetWidth / bounds.width - screen.clientLeft,
+      y: (top - bounds.top) * screen.offsetHeight / bounds.height - screen.clientTop,
+      height: (bottom - top) * screen.offsetHeight / bounds.height
+    };
+  }
+
+  function mount({ version, updatedAt, items, locate, onToggle }) {
+    const tools = document.querySelector('[data-review-tools]');
+    if (!tools || typeof locate !== 'function') throw Error('Changelog requires data-review-tools and a locate callback.');
+    const root = document.documentElement;
+    const panel = element('aside', '', 'icc-panel');
+    panel.id = 'icc-panel';
+    panel.setAttribute('aria-label', '本轮变更');
+    panel.hidden = true;
+    const header = element('header');
+    header.append(element('h2', '本轮变更'), element('span', [version, updatedAt].filter(Boolean).join(' · ')),
+      button('关闭', 'icc-close', close));
+    const filters = element('div', '', 'icc-filters');
+    const list = element('div', '', 'icc-list');
+    const status = element('p', '', 'icc-status');
+    status.setAttribute('role', 'status');
+    panel.append(header, filters, list, status);
+    document.body.append(panel);
+
+    let active = false, composing = false, selection, highlighted, revision = 0, frame = 0;
+    const toggle = button('变更', 'icr-button icc-toggle', () => setActive(!active));
+    const hint = element('kbd', 'C');
+    hint.setAttribute('aria-hidden', 'true');
+    toggle.append(' ', hint);
+    toggle.title = '本轮变更 (C)';
+    toggle.setAttribute('aria-pressed', 'false');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-keyshortcuts', 'C');
+    toggle.setAttribute('aria-controls', panel.id);
+    tools.insertBefore(toggle, tools.querySelector('[data-review-drawer]'));
+
+    const entries = items.map((item, index) => {
+      const number = 'Δ' + (index + 1);
+      const row = button('', 'icc-item', () => select(entry));
+      row.dataset.kind = item.kind;
+      const heading = element('strong', item.title);
+      const tag = element('span', number + ' ' + kinds[item.kind], 'icc-kind');
+      heading.prepend(tag);
+      row.append(heading, element('span', item.summary));
+      if (item.reason) row.append(element('small', '原因 · ' + item.reason));
+      list.append(row);
+      const entry = { ...item, row, number, pins: new Map() };
+      return entry;
+    });
+    for (const [kind, label] of Object.entries({ all: '全部', ...kinds })) {
+      const count = kind === 'all' ? entries.length : entries.filter(entry => entry.kind === kind).length;
+      if (!count && kind !== 'all') continue;
+      const tab = button(label + ' ' + count, 'icc-filter', () => filter(kind));
+      tab.dataset.kind = kind;
+      tab.setAttribute('aria-pressed', String(kind === 'all'));
+      filters.append(tab);
+    }
+    if (!entries.length) list.append(element('p', '本轮暂无变更。'));
+
+    function clearSelection() {
+      ++revision;
+      highlighted?.removeAttribute('data-icc-highlight');
+      list.querySelector('[aria-current]')?.removeAttribute('aria-current');
+      highlighted = selection = null;
+      status.textContent = '';
+    }
+
+    function filter(kind) {
+      clearSelection();
+      for (const tab of filters.children) tab.setAttribute('aria-pressed', String(tab.dataset.kind === kind));
+      for (const entry of entries) entry.row.hidden = kind !== 'all' && entry.kind !== kind;
+      list.scrollTop = 0;
+      refresh();
+    }
+
+    function close() {
+      setActive(false);
+      toggle.focus({ preventScroll: true });
+    }
+
+    function setActive(next) {
+      if (next === active) return;
+      if (next) document.dispatchEvent(new CustomEvent(activationEvent, { detail: 'changelog' }));
+      active = next;
+      root.toggleAttribute('data-icc-active', active);
+      toggle.setAttribute('aria-pressed', String(active));
+      toggle.setAttribute('aria-expanded', String(active));
+      panel.hidden = !active;
+      onToggle?.(active);
+      if (active) refresh();
+      else filter('all');
+    }
+
+    async function select(entry, fromPin = false) {
+      if (!active || entry.row.hidden) return;
+      clearSelection();
+      const serial = revision;
+      entry.row.setAttribute('aria-current', 'true');
+      if (fromPin) entry.row.scrollIntoView({ block: 'nearest' });
+      if (entry.kind === 'removed') {
+        status.textContent = '此项已移除，页面上不再显示。';
+        return;
+      }
+      try {
+        if (entry.screen && entry.target) await locate(entry.screen, entry.target);
+        if (serial !== revision) return;
+        selection = entry;
+        refresh();
+      } catch {
+        if (serial === revision) status.textContent = '暂时无法定位，请重试。';
+      }
+    }
+
+    function refresh() {
+      for (const entry of entries) {
+        const visible = new Set();
+        if (active && !entry.row.hidden && entry.kind !== 'removed' && entry.screen && entry.target) {
+          const selector = '[data-screen-id="' + CSS.escape(entry.screen) + '"] [data-proto-el="' + CSS.escape(entry.target) + '"]';
+          for (const target of document.querySelectorAll(selector)) {
+            const point = position(target);
+            if (!point) continue;
+            const { screen, x, y } = point;
+            visible.add(target);
+            let pin = entry.pins.get(target);
+            if (!pin) {
+              pin = button(entry.number, 'icc-pin', event => {
+                event.stopPropagation();
+                select(entry, true);
+              });
+              pin.setAttribute('aria-label', '变更 ' + entry.number + ' · ' + entry.title);
+              screen.append(pin);
+              entry.pins.set(target, pin);
+            }
+            // Keep badges inside large cards and above compact labels.
+            const inside = point.height > 3 * pin.offsetHeight;
+            const left = x - (inside ? pin.offsetWidth + 4 : 6);
+            pin.style.left = Math.max(0, Math.min(left, screen.clientWidth - pin.offsetWidth)) + screen.scrollLeft + 'px';
+            pin.style.top = Math.max(0, inside ? y + 4 : y - pin.offsetHeight + 3) + screen.scrollTop + 'px';
+          }
+        }
+        for (const [target, pin] of entry.pins) {
+          if (visible.has(target)) continue;
+          pin.remove();
+          entry.pins.delete(target);
+        }
+      }
+      // A scenario change can replace the selected element or make it visible again.
+      if (!selection) return;
+      const target = selection.pins.keys().next().value;
+      if (target === highlighted) return;
+      highlighted?.removeAttribute('data-icc-highlight');
+      highlighted = target;
+      highlighted?.setAttribute('data-icc-highlight', '');
+      status.textContent = highlighted ? '' : '当前场景未显示此处，可切换场景查看。';
+    }
+
+    function scheduleRefresh() {
+      if (!active || frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        refresh();
+      });
+    }
+
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'submit']) {
+      document.addEventListener(type, event => {
+        if (!active || !event.target.closest?.('[data-screen-id]') || event.target.closest('.icc-pin')) return;
+        event.stopImmediatePropagation();
+        if (['mousedown', 'click', 'dblclick', 'submit'].includes(type)) event.preventDefault();
+      }, true);
+    }
+    document.addEventListener(activationEvent, event => {
+      if (event.detail !== 'changelog') setActive(false);
+    });
+    document.addEventListener('compositionstart', () => { composing = true; }, true);
+    document.addEventListener('compositionend', () => { composing = false; }, true);
+    document.addEventListener('keydown', event => {
+      if (composing || event.isComposing || event.keyCode === 229 || event.defaultPrevented || event.repeat ||
+          event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+          event.target.closest?.('input, textarea, select, [contenteditable], [role="textbox"], [role="searchbox"], [role="combobox"]')) return;
+      if (active && event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        close();
+      } else if (event.key.toLowerCase() === 'c') {
+        event.preventDefault();
+        setActive(!active);
+      }
+    }, true);
+    document.addEventListener('scroll', scheduleRefresh, { capture: true, passive: true });
+    window.addEventListener('resize', scheduleRefresh);
+    return { refresh };
+  }
+
+  return { mount };
+})();
+// @end-inline:assets/changelog.js
+
+// @inline:assets/canvas-nav.js
 // Inline this file after the canvas markup.
 window.PrototypeCanvasNav = (() => {
   function button(label, className, action) {
@@ -2469,7 +2836,9 @@ window.PrototypeCanvasNav = (() => {
 
   return { mount };
 })();
+// @end-inline:assets/canvas-nav.js
 
+// @inline:assets/walkthrough.js
 // Inline this file after the prototype's markup.
 window.PrototypeWalkthrough = (() => {
   const typing = 'input, textarea, select, [contenteditable], [role="textbox"], [role="searchbox"], [role="combobox"]';
@@ -2498,6 +2867,7 @@ window.PrototypeWalkthrough = (() => {
     const toggle = button('流程导览', () => {
       if (index >= 0) stop(true);
       else {
+        document.dispatchEvent(new CustomEvent('prototype:review-activate', { detail: 'walkthrough' }));
         select(0);
         (next.disabled ? exit : next).focus({ preventScroll: true });
       }
@@ -2587,7 +2957,9 @@ window.PrototypeWalkthrough = (() => {
       if (toggle.hidden) stop();
     }
 
-    document.addEventListener('prototype:review-activate', () => stop());
+    document.addEventListener('prototype:review-activate', event => {
+      if (event.detail !== 'walkthrough') stop();
+    });
     document.addEventListener('compositionstart', event => { composingTarget = event.target; }, true);
     document.addEventListener('compositionend', () => { composingTarget = null; }, true);
     document.addEventListener('keydown', event => {
@@ -2606,6 +2978,7 @@ window.PrototypeWalkthrough = (() => {
 
   return { mount };
 })();
+// @end-inline:assets/walkthrough.js
 
 const iconPaths = {
   book: '<path d="M12 7v14M3 18V4c4 0 6 .5 9 3 3-2.5 5-3 9-3v14c-4 0-6 .5-9 3-3-2.5-5-3-9-3Z"/>',
@@ -8733,6 +9106,7 @@ function sheet(screen) {
 
 let review;
 let specs;
+let changelog;
 let flowLayer;
 let canvasNav;
 let walkthrough;
@@ -8765,6 +9139,7 @@ function render({ reset, focus } = {}) {
   }
   review?.refresh();
   specs?.refresh();
+  changelog?.refresh();
   walkthrough?.refresh();
   refreshFlowEndpoints();
   if (focus && state.sheet) {
@@ -8878,13 +9253,33 @@ canvasNav = PrototypeCanvasNav.mount({
   locateGroup: bounds => canvas.fitToBounds(bounds, 1)
 });
 
+const release = {
+  version: 'v1.4',
+  updatedAt: '2026-12-12',
+  items: [
+    { screen: 'feed', target: 'featured-open', kind: 'changed', title: '深色阅读与视觉概览',
+      summary: '首页和「我的」统一使用深色底。画布左侧可对照标题、正文和控件样张。',
+      reason: '方便核对夜间阅读时的文字层次和操作提示。' },
+    { screen: 'profile', target: 'tab-following', kind: 'added', title: '我的关注',
+      summary: '在文章中关注来源后，「我的关注」立即更新。取消关注也会同步到文章详情。',
+      reason: '读者可以集中管理来源，无需找回原文。' },
+    { screen: 'feed', target: 'app-title', kind: 'changed', title: '首页标题同步',
+      summary: '编辑首页标题后，切换场景、进入预览或刷新原型都保留新文案。',
+      reason: '避免切换视图时丢失刚确认的文案。' },
+    { screen: 'feed', target: 'error-retry', kind: 'added', title: '网络异常后重试',
+      summary: '切到错误态，首页和「我的」都可重新加载，恢复推荐、收藏和关注。',
+      reason: '网络恢复后可继续阅读，不必重新进入应用。' },
+    { screen: 'profile', target: 'empty-action', kind: 'removed', title: '加载失败时的空列表引导',
+      summary: '「我的」加载失败时不再引导读者去首页添加内容，仅在确实没有记录时显示该入口。',
+      reason: '避免把网络故障误认为阅读记录丢失。' }
+  ]
+};
+
+document.addEventListener('prototype:review-activate', PrototypePreviewHints.clear);
 review = PrototypeReview.mount({ locate });
 specs = PrototypeSpecs.mount({
   locate: locateSpec,
-  onToggle() {
-    PrototypePreviewHints.clear();
-    canvas.layoutReview();
-  },
+  onToggle: canvas.layoutReview,
   summary: {
     title: document.querySelector('.cs-brand').textContent,
     description: '聚合中文文章推荐，支持浏览、搜索和阅读文章，以及管理收藏、阅读历史与关注来源。',
@@ -8894,7 +9289,8 @@ specs = PrototypeSpecs.mount({
       title: button.textContent,
       description: button.dataset.scenarioDescription
     })),
-    walkthrough: walkthroughSteps
+    walkthrough: walkthroughSteps,
+    changelog: release
   },
   groups: [
     { screen: 'feed', title: '首页', rules: [
@@ -8927,6 +9323,11 @@ specs = PrototypeSpecs.mount({
     ] }
   ]
 });
+changelog = PrototypeChangelog.mount({
+  ...release,
+  locate: (screen, target) => locate(screen, target, true),
+  onToggle: canvas.layoutReview
+});
 flowLayer = PrototypeFlows.mount({
   stage,
   svg: document.querySelector('#flow-svg'),
@@ -8956,6 +9357,7 @@ refreshFlowEndpoints();
 canvas.onLayout = () => {
   review.refresh();
   specs.refresh();
+  changelog.refresh();
   walkthrough.refresh();
   flowLayer.refresh();
 };
@@ -8966,7 +9368,7 @@ for (const [screen, root] of Object.entries(screens)) {
     const sheet = event.target.closest('.sheet');
     if (!control || (control.classList.contains('sheet-shade') && sheet)) {
       const isPlay = root.closest('.canvas-shell').dataset.view === 'play';
-      const isReview = document.documentElement.dataset.icrMode || document.documentElement.hasAttribute('data-ics-active');
+      const isReview = document.documentElement.matches('[data-icr-mode="edit"], [data-icr-mode="note"], [data-ics-active], [data-icc-active]');
       const nativeControl = event.target.closest('input, select, textarea, button[type="submit"], a[href]');
       if (isPlay && !isReview && !nativeControl) {
         PrototypePreviewHints.show(sheet || root,
@@ -9025,6 +9427,7 @@ for (const [screen, root] of Object.entries(screens)) {
     root.querySelector('[data-results]').innerHTML = searchResults(state.sheet.query);
     review.refresh();
     specs.refresh();
+    changelog.refresh();
     walkthrough.refresh();
   });
   root.addEventListener('submit', event => {

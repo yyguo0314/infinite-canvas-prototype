@@ -26,6 +26,7 @@ window.PrototypeWalkthrough = (() => {
     const toggle = button('流程导览', () => {
       if (index >= 0) stop(true);
       else {
+        document.dispatchEvent(new CustomEvent('prototype:review-activate', { detail: 'walkthrough' }));
         select(0);
         (next.disabled ? exit : next).focus({ preventScroll: true });
       }
@@ -115,7 +116,9 @@ window.PrototypeWalkthrough = (() => {
       if (toggle.hidden) stop();
     }
 
-    document.addEventListener('prototype:review-activate', () => stop());
+    document.addEventListener('prototype:review-activate', event => {
+      if (event.detail !== 'walkthrough') stop();
+    });
     document.addEventListener('compositionstart', event => { composingTarget = event.target; }, true);
     document.addEventListener('compositionend', () => { composingTarget = null; }, true);
     document.addEventListener('keydown', event => {

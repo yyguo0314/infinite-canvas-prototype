@@ -42,7 +42,7 @@ window.PrototypeSpecs = (() => {
     return right > left && bottom > top ? { right, top } : null;
   }
 
-  function formatSummary({ title, description, sections = [], flows = [], scenarios = [], walkthrough = [] }, ruleGroups) {
+  function formatSummary({ title, description, sections = [], flows = [], scenarios = [], walkthrough = [], changelog }, ruleGroups) {
     const prose = value => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
     const section = (level, heading, body) => body && (heading ? `${level} ${heading}\n\n${body}` : body);
     const pageTitles = new Map();
@@ -92,6 +92,14 @@ window.PrototypeSpecs = (() => {
       return name ? [`${index + 1}. **${name}**${point ? ' · ' + point : ''}`] : [];
     });
 
+    const kinds = { added: '新增', changed: '调整', removed: '移除' };
+    const changes = (changelog?.items || []).flatMap(item => {
+      const name = prose(item.title);
+      if (!name || !Object.hasOwn(kinds, item.kind)) return [];
+      const detail = prose(item.summary), reason = prose(item.reason);
+      return [`- **${kinds[item.kind]} · ${name}**${detail ? ' ' + detail : ''}${reason ? '\n  - **原因** ' + reason : ''}`];
+    });
+
     const name = prose(title);
     return [
       name && `# ${name}`, prose(description),
@@ -99,7 +107,8 @@ window.PrototypeSpecs = (() => {
       section('##', '页面流转路径', paths.join('\n')),
       section('##', '覆盖场景状态', states.join('\n')),
       section('##', '核心业务与交互规则', requirements.join('\n\n')),
-      section('##', '评审演示路径', steps.join('\n'))
+      section('##', '评审演示路径', steps.join('\n')),
+      section('##', ['本轮变更记录', prose(changelog?.version)].filter(Boolean).join(' · '), changes.join('\n'))
     ].filter(Boolean).join('\n\n');
   }
 
@@ -188,7 +197,7 @@ window.PrototypeSpecs = (() => {
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-keyshortcuts', 'S');
     toggle.setAttribute('aria-controls', panel.id);
-    tools.insertBefore(toggle, tools.querySelector('[data-review-drawer]'));
+    tools.insertBefore(toggle, tools.querySelector('.icc-toggle, [data-review-drawer]'));
 
     const rules = [];
     const ruleGroups = [];

@@ -1,0 +1,240 @@
+// Inline this file once, after the prototype's markup.
+window.PrototypeChangelog = (() => {
+  const activationEvent = 'prototype:review-activate';
+  const kinds = { added: '新增', changed: '调整', removed: '移除' };
+
+  function element(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function button(label, className, action) {
+    const node = element('button', label, className);
+    node.type = 'button';
+    node.addEventListener('click', action);
+    return node;
+  }
+
+  // Clip the badge anchor to the screen and any inner scrolling containers.
+  function position(target) {
+    if (target.closest('[hidden], [inert], [aria-hidden="true"]') ||
+        getComputedStyle(target).visibility !== 'visible' || target.checkVisibility?.({ checkOpacity: true }) === false) return;
+    const screen = target.closest('[data-screen-id]');
+    const bounds = screen.getBoundingClientRect();
+    const rect = target.getBoundingClientRect();
+    let left = Math.max(rect.left, bounds.left), right = Math.min(rect.right, bounds.right);
+    let top = Math.max(rect.top, bounds.top), bottom = Math.min(rect.bottom, bounds.bottom);
+    for (let parent = target.parentElement; parent && parent !== screen; parent = parent.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(parent);
+      if (overflowX === 'visible' && overflowY === 'visible') continue;
+      const box = parent.getBoundingClientRect();
+      if (overflowX !== 'visible') {
+        left = Math.max(left, box.left);
+        right = Math.min(right, box.right);
+      }
+      if (overflowY !== 'visible') {
+        top = Math.max(top, box.top);
+        bottom = Math.min(bottom, box.bottom);
+      }
+    }
+    if (right <= left || bottom <= top) return;
+    return {
+      screen,
+      x: (right - bounds.left) * screen.offsetWidth / bounds.width - screen.clientLeft,
+      y: (top - bounds.top) * screen.offsetHeight / bounds.height - screen.clientTop,
+      height: (bottom - top) * screen.offsetHeight / bounds.height
+    };
+  }
+
+  function mount({ version, updatedAt, items, locate, onToggle }) {
+    const tools = document.querySelector('[data-review-tools]');
+    if (!tools || typeof locate !== 'function') throw Error('Changelog requires data-review-tools and a locate callback.');
+    const root = document.documentElement;
+    const panel = element('aside', '', 'icc-panel');
+    panel.id = 'icc-panel';
+    panel.setAttribute('aria-label', '本轮变更');
+    panel.hidden = true;
+    const header = element('header');
+    header.append(element('h2', '本轮变更'), element('span', [version, updatedAt].filter(Boolean).join(' · ')),
+      button('关闭', 'icc-close', close));
+    const filters = element('div', '', 'icc-filters');
+    const list = element('div', '', 'icc-list');
+    const status = element('p', '', 'icc-status');
+    status.setAttribute('role', 'status');
+    panel.append(header, filters, list, status);
+    document.body.append(panel);
+
+    let active = false, composing = false, selection, highlighted, revision = 0, frame = 0;
+    const toggle = button('变更', 'icr-button icc-toggle', () => setActive(!active));
+    const hint = element('kbd', 'C');
+    hint.setAttribute('aria-hidden', 'true');
+    toggle.append(' ', hint);
+    toggle.title = '本轮变更 (C)';
+    toggle.setAttribute('aria-pressed', 'false');
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.setAttribute('aria-keyshortcuts', 'C');
+    toggle.setAttribute('aria-controls', panel.id);
+    tools.insertBefore(toggle, tools.querySelector('[data-review-drawer]'));
+
+    const entries = items.map((item, index) => {
+      const number = 'Δ' + (index + 1);
+      const row = button('', 'icc-item', () => select(entry));
+      row.dataset.kind = item.kind;
+      const heading = element('strong', item.title);
+      const tag = element('span', number + ' ' + kinds[item.kind], 'icc-kind');
+      heading.prepend(tag);
+      row.append(heading, element('span', item.summary));
+      if (item.reason) row.append(element('small', '原因 · ' + item.reason));
+      list.append(row);
+      const entry = { ...item, row, number, pins: new Map() };
+      return entry;
+    });
+    for (const [kind, label] of Object.entries({ all: '全部', ...kinds })) {
+      const count = kind === 'all' ? entries.length : entries.filter(entry => entry.kind === kind).length;
+      if (!count && kind !== 'all') continue;
+      const tab = button(label + ' ' + count, 'icc-filter', () => filter(kind));
+      tab.dataset.kind = kind;
+      tab.setAttribute('aria-pressed', String(kind === 'all'));
+      filters.append(tab);
+    }
+    if (!entries.length) list.append(element('p', '本轮暂无变更。'));
+
+    function clearSelection() {
+      ++revision;
+      highlighted?.removeAttribute('data-icc-highlight');
+      list.querySelector('[aria-current]')?.removeAttribute('aria-current');
+      highlighted = selection = null;
+      status.textContent = '';
+    }
+
+    function filter(kind) {
+      clearSelection();
+      for (const tab of filters.children) tab.setAttribute('aria-pressed', String(tab.dataset.kind === kind));
+      for (const entry of entries) entry.row.hidden = kind !== 'all' && entry.kind !== kind;
+      list.scrollTop = 0;
+      refresh();
+    }
+
+    function close() {
+      setActive(false);
+      toggle.focus({ preventScroll: true });
+    }
+
+    function setActive(next) {
+      if (next === active) return;
+      if (next) document.dispatchEvent(new CustomEvent(activationEvent, { detail: 'changelog' }));
+      active = next;
+      root.toggleAttribute('data-icc-active', active);
+      toggle.setAttribute('aria-pressed', String(active));
+      toggle.setAttribute('aria-expanded', String(active));
+      panel.hidden = !active;
+      onToggle?.(active);
+      if (active) refresh();
+      else filter('all');
+    }
+
+    async function select(entry, fromPin = false) {
+      if (!active || entry.row.hidden) return;
+      clearSelection();
+      const serial = revision;
+      entry.row.setAttribute('aria-current', 'true');
+      if (fromPin) entry.row.scrollIntoView({ block: 'nearest' });
+      if (entry.kind === 'removed') {
+        status.textContent = '此项已移除，页面上不再显示。';
+        return;
+      }
+      try {
+        if (entry.screen && entry.target) await locate(entry.screen, entry.target);
+        if (serial !== revision) return;
+        selection = entry;
+        refresh();
+      } catch {
+        if (serial === revision) status.textContent = '暂时无法定位，请重试。';
+      }
+    }
+
+    function refresh() {
+      for (const entry of entries) {
+        const visible = new Set();
+        if (active && !entry.row.hidden && entry.kind !== 'removed' && entry.screen && entry.target) {
+          const selector = '[data-screen-id="' + CSS.escape(entry.screen) + '"] [data-proto-el="' + CSS.escape(entry.target) + '"]';
+          for (const target of document.querySelectorAll(selector)) {
+            const point = position(target);
+            if (!point) continue;
+            const { screen, x, y } = point;
+            visible.add(target);
+            let pin = entry.pins.get(target);
+            if (!pin) {
+              pin = button(entry.number, 'icc-pin', event => {
+                event.stopPropagation();
+                select(entry, true);
+              });
+              pin.setAttribute('aria-label', '变更 ' + entry.number + ' · ' + entry.title);
+              screen.append(pin);
+              entry.pins.set(target, pin);
+            }
+            // Keep badges inside large cards and above compact labels.
+            const inside = point.height > 3 * pin.offsetHeight;
+            const left = x - (inside ? pin.offsetWidth + 4 : 6);
+            pin.style.left = Math.max(0, Math.min(left, screen.clientWidth - pin.offsetWidth)) + screen.scrollLeft + 'px';
+            pin.style.top = Math.max(0, inside ? y + 4 : y - pin.offsetHeight + 3) + screen.scrollTop + 'px';
+          }
+        }
+        for (const [target, pin] of entry.pins) {
+          if (visible.has(target)) continue;
+          pin.remove();
+          entry.pins.delete(target);
+        }
+      }
+      // A scenario change can replace the selected element or make it visible again.
+      if (!selection) return;
+      const target = selection.pins.keys().next().value;
+      if (target === highlighted) return;
+      highlighted?.removeAttribute('data-icc-highlight');
+      highlighted = target;
+      highlighted?.setAttribute('data-icc-highlight', '');
+      status.textContent = highlighted ? '' : '当前场景未显示此处，可切换场景查看。';
+    }
+
+    function scheduleRefresh() {
+      if (!active || frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        refresh();
+      });
+    }
+
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'submit']) {
+      document.addEventListener(type, event => {
+        if (!active || !event.target.closest?.('[data-screen-id]') || event.target.closest('.icc-pin')) return;
+        event.stopImmediatePropagation();
+        if (['mousedown', 'click', 'dblclick', 'submit'].includes(type)) event.preventDefault();
+      }, true);
+    }
+    document.addEventListener(activationEvent, event => {
+      if (event.detail !== 'changelog') setActive(false);
+    });
+    document.addEventListener('compositionstart', () => { composing = true; }, true);
+    document.addEventListener('compositionend', () => { composing = false; }, true);
+    document.addEventListener('keydown', event => {
+      if (composing || event.isComposing || event.keyCode === 229 || event.defaultPrevented || event.repeat ||
+          event.ctrlKey || event.metaKey || event.altKey || event.shiftKey ||
+          event.target.closest?.('input, textarea, select, [contenteditable], [role="textbox"], [role="searchbox"], [role="combobox"]')) return;
+      if (active && event.key === 'Escape') {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        close();
+      } else if (event.key.toLowerCase() === 'c') {
+        event.preventDefault();
+        setActive(!active);
+      }
+    }, true);
+    document.addEventListener('scroll', scheduleRefresh, { capture: true, passive: true });
+    window.addEventListener('resize', scheduleRefresh);
+    return { refresh };
+  }
+
+  return { mount };
+})();
