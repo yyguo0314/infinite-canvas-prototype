@@ -1,6 +1,6 @@
 ---
 name: infinite-canvas-prototype
-description: Build or iterate on single-file interactive HTML product prototypes with a grouped canvas, page directory, clickable flows, visual overviews, guided Play demos, scenarios, requirements, version change highlights, product summaries, copy editing, and persistent review notes.
+description: Build or iterate on single-file interactive HTML product prototypes with a grouped canvas, page directory, clickable flows, visual overviews, Play previews at phone sizes and web breakpoints, guided demos, scenarios, requirements, version change highlights, product summaries, copy editing, and persistent review notes.
 ---
 
 # Infinite Canvas Interactive Prototype Skill（无限画布交互原型技能）
@@ -24,6 +24,7 @@ Include the following layers in a single `.html` file. Inline styles, scripts, a
    - Every screen is real interactive HTML/JS backed by a shared in-memory `state` object (not static mockups).
    - Forms, tabs, filters, checkboxes, creation drawers, and cross-screen selections MUST actually mutate `state` and re-render in sync across screens.
    - Include a top toolbar toggle between **无限画布 (Canvas)** and **交互预览 (Play)**. Center the active screen in Play and include a quick screen switcher.
+   - Give Play a compact **预览尺寸 (Viewport Switcher)** for checking line breaks, truncation and control spacing. Keep the global toolbar on one scrollable line. Preserve the current page, dialog and product state when changing sizes.
    - In Play, the fallthrough path of a click on static content briefly outlines visible, wired controls in the current screen or open dialog. Inline [preview-hints.css](assets/preview-hints.css) and [preview-hints.js](assets/preview-hints.js), then call `PrototypePreviewHints.show(surface, selector)` with a selector for the prototype's working controls. Let real actions and review modes handle their own clicks.
    - Offer **流程导览** in Play for a short review path with steps that prepare the real screens and scenarios. Start with the guide closed so the prototype is immediately interactive.
 
@@ -131,6 +132,42 @@ const flowLayer = PrototypeFlows.mount({
 - Inline [canvas-nav.css](assets/canvas-nav.css) and [canvas-nav.js](assets/canvas-nav.js). Call `PrototypeCanvasNav.mount({ stage, container, groups, locate, locateGroup })`. Put `container` outside the pan surface. Each group has `title` and `pages`, and each page has `screen` (its `data-screen-id`), `title` and `frame` (the positioned screen wrapper directly inside the stage).
 - Call `refresh(view, screen)` after applying initial visibility, switching views or changing the active Play screen. The section frames sit behind the screens, allow pointer events through, and hide in Play. Include the visible stage children marked `data-canvas-fit` in Fit. Mark the visual overview the same way to cover its full extent.
 - Implement `locate(screen)` with smooth canvas focus or Play navigation. The optional `locateGroup(bounds)` focuses a whole section in Canvas. The bounds use untransformed stage coordinates. The directory closes on selection, outside click or Escape and clears a floating host footer using `--review-panel-bottom`.
+
+### Wire the Play Viewport Switcher（接入 Play 多机型与断点预览）
+
+Inline [viewport-switcher.css](assets/viewport-switcher.css) and [viewport-switcher.js](assets/viewport-switcher.js). Put an empty `<div data-viewport-tools hidden></div>` in the Play page picker, outside the scaled stage.
+
+```js
+const sizes = PrototypeViewportSwitcher.mount({
+  container: document.querySelector('[data-viewport-tools]'),
+  presets: [
+    { id: 'small', label: '小屏', width: 375, height: 812 },
+    { id: 'standard', label: '标准', width: 390, height: 844 },
+    { id: 'large', label: '大屏', width: 430, height: 932 }
+  ],
+  initial: 'standard',
+  onChange: applyPlaySize
+});
+
+function applyPlaySize({ width, height }) {
+  stage.style.setProperty('--play-width', width + 'px');
+  stage.style.setProperty('--play-height', height + 'px');
+  if (canvas.view !== 'play') return;
+  canvas.layoutReview(); // Fit the new layout in the host's available Play area.
+  review.refresh();
+  specs.refresh();
+  changelog.refresh();
+  walkthrough.refresh();
+}
+
+sizes.setView(canvas.view);
+applyPlaySize(sizes.getPreset());
+```
+
+- Use unique IDs and short labels. The buttons append the width and expose the full size in their title. For web layouts, supply product breakpoints such as `768 × 1024`, `1280 × 800` and `1440 × 900`. Use container queries for responsive rules inside the stage. Browser media queries still see the outer window.
+- The group starts hidden. Call `setView(view)` on initialization and view changes. Only `'play'` shows it. `initial` defaults to the first preset. `getPreset()` returns the selection. A button click or `select(id)` calls `onChange(preset)` only when the selection changes.
+- Scope both size variables to Play in CSS, for example `[data-view="play"] #canvas-stage { width: var(--play-width); height: var(--play-height); }`. Let the active frame and content fill the stage. Reflow at the logical dimensions before fitting with a uniform scale. Leave Canvas geometry intact and refresh the flow layer when returning to Canvas.
+- Reserve space for the picker, open drawer, walkthrough and `--review-panel-bottom`. On a narrow host, verify the largest preset fits with the guide open, all buttons remain reachable, and pins, badges and guide highlights track their targets. Check a long heading at two sizes and confirm both connector directions after returning to Canvas.
 
 ### Wire the Play Walkthrough（接入 Play 流程导览）
 

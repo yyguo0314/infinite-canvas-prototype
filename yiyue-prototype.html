@@ -182,6 +182,11 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
   --canvas-nav-border: #475244;
   --canvas-nav-ink: var(--cs-ink);
   --canvas-nav-muted: #b4bfb0;
+  --viewport-surface: #181d18;
+  --viewport-ink: #b2bbae;
+  --viewport-selected: #394637;
+  --viewport-selected-ink: #edf2e9;
+  --viewport-focus: #a99eff;
   --walkthrough-accent: #c5b6ff;
   --walkthrough-progress: var(--walkthrough-accent);
   --walkthrough-surface: var(--cs-paper);
@@ -329,22 +334,52 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
   box-shadow: 0 4px 14px #0005;
 }
 .canvas-shell .cs-zoom > button[data-zoom="actual"] { min-width: 54px; }
-.canvas-shell[data-view="play"] .cs-viewport {
-  height: clamp(590px, calc(100dvh - 100px), 940px);
-  background-image: none;
+.canvas-shell[data-view="play"] {
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+  position: relative;
+  height: 100dvh;
+  padding-bottom: var(--review-panel-bottom, 0px);
+  background: var(--cs-canvas);
 }
-.canvas-shell[data-view="play"] .cs-stage { width: 390px; height: 790px; }
-.canvas-shell[data-view="play"] .cs-slot[data-screen-slot] { left: 0; }
+.canvas-shell[data-view="play"] .icn-directory {
+  position: absolute;
+  grid-row: 2 / 4;
+  top: 7px;
+  bottom: 12px;
+}
+.canvas-shell[data-view="play"] .cs-viewport { height: auto; background-image: none; }
+.canvas-shell[data-view="play"] .cs-stage { width: var(--cs-play-width); height: var(--cs-play-height); }
+.canvas-shell[data-view="play"] .cs-slot[data-screen-slot] { left: 0; width: 100%; height: 100%; }
+.canvas-shell[data-view="play"] .cs-phone {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  outline: 1px solid #475244;
+  outline-offset: -1px;
+}
 .canvas-shell[data-view="play"] :is(#flow-svg, .cs-screen-name, .cs-pan-surface, .cs-zoom, .cs-style-overview) { display: none; }
+body:has(.canvas-shell[data-view="play"]) :is(.ics-panel, .icc-panel, .icr-panel) { --review-panel-top: 120px; }
 
 @media (max-width: 670px) {
   .canvas-shell .cs-toolbar { gap: 7px; padding: 8px; }
   .canvas-shell .cs-toolbar .cs-brand { display: none; }
   .canvas-shell .cs-toolbar button { padding-inline: 5px; }
   .canvas-shell .cs-toolbar .cs-segment { padding: 2px; gap: 1px; }
-  .canvas-shell[data-view="play"] { display: flex; flex-direction: column; max-height: 100dvh; }
-  .canvas-shell[data-view="play"] :is(.cs-toolbar, .cs-screen-picker) { flex: none; }
-  .canvas-shell[data-view="play"] .cs-viewport { height: min(810px, calc(202vw + 14px)); }
+}
+@media (max-width: 540px) {
+  .canvas-shell[data-view="play"] .cs-toolbar { scrollbar-width: none; }
+  .canvas-shell .cs-screen-picker { gap: 6px; padding-inline: 66px 84px; }
+  .canvas-shell .cs-screen-picker .cs-segment button { padding-inline: 7px; }
+  .canvas-shell .icv-switcher button { padding-inline: 8px; }
+  .canvas-shell .icv-label { display: none; }
+}
+@media (max-width: 370px) {
+  .canvas-shell .cs-screen-picker { padding-inline: 54px 72px; }
+  .canvas-shell .cs-screen-picker :is(.cs-segment, .icv-switcher) button { padding-inline: 5px; }
+  .canvas-shell[data-view="play"] .icn-directory { left: 6px; }
+  .canvas-shell[data-view="play"] :is(.icn-toggle, .icw-toggle) { padding-inline: 6px; }
+  .canvas-shell [data-walkthrough-tools] { right: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .canvas-shell .cs-stage.cs-moving { transition: none; }
@@ -751,6 +786,46 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
 .icn-directory button:focus-visible { outline: 2px solid var(--canvas-nav-accent, #575c9b); outline-offset: -2px; }
 /* @end-inline:assets/canvas-nav.css */
 
+/* @inline:assets/viewport-switcher.css */
+.icv-switcher {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: 9px;
+  background: var(--viewport-surface, #eff0f5);
+  color: var(--viewport-ink, #545973);
+  font: 600 12px/1.3 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.icv-switcher[hidden] { display: none; }
+.icv-switcher button {
+  appearance: none;
+  flex: none;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.icv-switcher button:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+.icv-switcher button[aria-pressed="true"] {
+  background: var(--viewport-selected, #fff);
+  color: var(--viewport-selected-ink, #282b32);
+  box-shadow: 0 1px 2px #0002;
+}
+.icv-switcher button:focus-visible {
+  outline: 2px solid var(--viewport-focus, #575c9b);
+  outline-offset: -2px;
+}
+/* @end-inline:assets/viewport-switcher.css */
+
 /* @inline:assets/walkthrough.css */
 .icw-button {
   appearance: none;
@@ -913,6 +988,7 @@ body:has([data-review-drawer][aria-expanded="true"]) .icw-toggle { display: none
       <button type="button" data-screen-picker="feed" aria-pressed="true">首页</button>
       <button type="button" data-screen-picker="profile" aria-pressed="false">我的</button>
     </div>
+    <div data-viewport-tools hidden></div>
     <div data-walkthrough-tools></div>
   </nav>
   <main class="cs-viewport" aria-label="意阅原型">
@@ -976,6 +1052,7 @@ function createCanvas({ onScenario, onVisibility } = {}) {
   let fitOnResize = true;
   let drag;
   let transitionTimer;
+  let sizeAnimation;
   const inspectionDrawer = () => document.querySelector(':is(.ics-panel, .icc-panel):not([hidden])');
   const reviewDrawer = () => inspectionDrawer() || document.querySelector('.icr-panel:not([hidden])');
   const canvas = {
@@ -983,6 +1060,38 @@ function createCanvas({ onScenario, onVisibility } = {}) {
     get view() { return mode; },
     get screen() { return screen; }
   };
+
+  const viewportSwitcher = PrototypeViewportSwitcher.mount({
+    container: picker.querySelector('[data-viewport-tools]'),
+    presets: [
+      { id: 'small', label: '小屏', width: 375, height: 812 },
+      { id: 'standard', label: '标准', width: 390, height: 844 },
+      { id: 'large', label: '大屏', width: 430, height: 932 }
+    ],
+    initial: 'standard',
+    onChange(preset) {
+      const slot = mode === 'play' && slots.find(slot => !slot.hidden);
+      const before = slot && slot.getBoundingClientRect();
+      setPlaySize(preset);
+      if (!slot) return;
+      fit();
+      canvas.onLayout?.();
+      if (reduceMotion.matches) return;
+      // Animate the new layout from the previous visible size, keeping both inside the available space.
+      const after = slot.getBoundingClientRect();
+      const ratio = Math.min(before.width / after.width, before.height / after.height);
+      if (Math.abs(ratio - 1) > .001) {
+        sizeAnimation = slot.animate([{ transform: `scale(${ratio})` }, { transform: 'scale(1)' }],
+          { duration: 180, easing: 'ease-out' });
+      }
+    }
+  });
+  setPlaySize(viewportSwitcher.getPreset());
+
+  function setPlaySize({ width, height }) {
+    stage.style.setProperty('--cs-play-width', width + 'px');
+    stage.style.setProperty('--cs-play-height', height + 'px');
+  }
 
   function draw() {
     stage.style.transform = `translate(${camera.x}px, ${camera.y}px) scale(${camera.scale})`;
@@ -993,6 +1102,8 @@ function createCanvas({ onScenario, onVisibility } = {}) {
   }
 
   function stopMove() {
+    sizeAnimation?.cancel();
+    sizeAnimation = null;
     clearTimeout(transitionTimer);
     stage.classList.remove('cs-moving');
   }
@@ -1093,6 +1204,7 @@ function createCanvas({ onScenario, onVisibility } = {}) {
   function syncVisibility() {
     shell.dataset.view = mode;
     picker.hidden = mode !== 'play';
+    viewportSwitcher.setView(mode);
     for (const slot of slots) slot.hidden = mode === 'play' && slot.dataset.screenSlot !== screen;
     for (const button of viewButtons) button.setAttribute('aria-pressed', String(button.dataset.viewButton === mode));
     for (const button of screenButtons) button.setAttribute('aria-pressed', String(button.dataset.screenPicker === screen));
@@ -2895,6 +3007,55 @@ window.PrototypeCanvasNav = (() => {
   return { mount };
 })();
 // @end-inline:assets/canvas-nav.js
+
+// @inline:assets/viewport-switcher.js
+// Inline this file after the prototype's markup.
+window.PrototypeViewportSwitcher = (() => {
+  function mount({ container, presets, initial, onChange }) {
+    if (!container || !presets?.length || new Set(presets.map(preset => preset.id)).size !== presets.length ||
+        presets.some(({ id, width, height }) => !id || !Number.isFinite(width) || width <= 0 ||
+          !Number.isFinite(height) || height <= 0)) {
+      throw new Error('Viewport switcher requires a container and presets with unique IDs and positive dimensions.');
+    }
+
+    let current = presets.find(preset => preset.id === initial) || presets[0];
+    container.hidden = true;
+    container.classList.add('icv-switcher');
+    container.setAttribute('role', 'group');
+    container.setAttribute('aria-label', '预览尺寸');
+    const buttons = presets.map(preset => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.title = `${preset.width} × ${preset.height}`;
+      const label = document.createElement('span');
+      label.className = 'icv-label';
+      label.textContent = preset.label + ' ';
+      button.append(label, String(preset.width));
+      button.setAttribute('aria-label', button.textContent);
+      button.setAttribute('aria-pressed', String(preset === current));
+      button.addEventListener('click', () => select(preset.id));
+      return button;
+    });
+    container.append(...buttons);
+
+    function select(id) {
+      const next = presets.find(preset => preset.id === id);
+      if (!next || next === current) return;
+      current = next;
+      buttons.forEach((button, index) => button.setAttribute('aria-pressed', String(presets[index] === current)));
+      onChange?.(current);
+    }
+
+    function setView(view) {
+      container.hidden = view !== 'play';
+    }
+
+    return { setView, getPreset: () => current, select };
+  }
+
+  return { mount };
+})();
+// @end-inline:assets/viewport-switcher.js
 
 // @inline:assets/walkthrough.js
 // Inline this file after the prototype's markup.

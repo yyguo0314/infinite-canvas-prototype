@@ -23,7 +23,7 @@
 ## 核心能力
 
 - **无限画布** — 在点阵画布上平移缩放，通过悬浮的**页面目录**浏览分组页面，按需折叠**视觉概览卡**。点击任一方向的流程连线即可定位并高亮两端。
-- **单屏交互预览（Play）** — 所有屏幕共享内存状态。点击静态区域可短暂高亮可操作控件，也可开启**流程导览**（Walkthrough）辅助评审讲解。
+- **单屏交互预览（Play）** — 所有屏幕共享内存状态。切换**预览尺寸**，核对不同机型或网页断点下的文字折行与按钮间距。内容按所选尺寸重新排版，再等比缩放到可用区域，画布屏幕和连线保持原位。点击静态区域可高亮可操作控件，也可开启**流程导览**。
 - **多场景状态切换** — 可切换**正常态**、**空态**、**加载态**和支持重试的**错误态**，也可按业务扩展场景。
 - **互斥的审阅模式**
   - **编辑（`E`）** — 就地修改文案，改动记入历史，页面重新渲染时自动回放。
@@ -33,7 +33,9 @@
 
 ## 立即体验示例
 
-下载 [`yiyue-prototype.html`](yiyue-prototype.html) 后用现代浏览器直接打开即可，零依赖。先体验画布分组、目录定位、双向连线和视觉概览，再进入交互预览体验五步流程导览和错误态重试。使用 `E`、`A`、`S`、`C` 试用四种审阅模式。
+下载 [`yiyue-prototype.html`](yiyue-prototype.html) 后用现代浏览器直接打开即可，零依赖。先体验画布分组、目录定位、双向连线和视觉概览。
+
+进入**交互预览**，在**小屏 375 × 812**、**标准 390 × 844**（默认）和**大屏 430 × 932** 之间切换。打开一篇文章，对比各档尺寸下的标题排版和操作按钮。还可以体验五步流程导览和错误态重试，用 `E`、`A`、`S`、`C` 试用四种审阅模式。
 
 批注与编辑历史保存在当前浏览器的本地存储中。直接分享 HTML 文件不会携带个人批注，如需分享反馈请导出 Markdown。直接打开本地文件（`file://`）时，不同浏览器的存储策略可能不同。
 
@@ -73,12 +75,14 @@ git clone <repo-url> ~/.codex/skills/infinite-canvas-prototype
 ```html
 <style>
 /* @inline:assets/flows.css */
+/* @inline:assets/viewport-switcher.css */
 /* @inline:assets/review.css */
 /* @inline:assets/specs.css */
 /* @inline:assets/changelog.css */
 </style>
 <script>
 // @inline:assets/flows.js
+// @inline:assets/viewport-switcher.js
 // @inline:assets/review.js
 // @inline:assets/specs.js
 // @inline:assets/changelog.js
@@ -123,6 +127,7 @@ node scripts/inline-assets.mjs --check review.html
 │   ├── flows.{js,css}        # 双向流程连线与端点定位
 │   ├── style-overview.{js,css} # 可折叠视觉概览卡
 │   ├── preview-hints.{js,css}  # Play 静态点击可操作提示
+│   ├── viewport-switcher.{js,css} # Play 多机型与网页断点尺寸预览
 │   ├── walkthrough.{js,css}  # Play 流程导览条
 │   ├── review.{js,css}       # 文案直编（E）与持久化 DOM 批注（A）
 │   ├── specs.{js,css}        # 需求说明（S）与产品摘要导出

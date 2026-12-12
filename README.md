@@ -23,7 +23,7 @@
 ## Features
 
 - **Infinite Canvas** — Pan and zoom on a dot grid, browse grouped screens in the floating **Page Directory**, and collapse the **Style Overview** card. Click either direction of a flow to locate and highlight both endpoints.
-- **Interactive Play Mode** — Screens share in-memory state. Click a static area to briefly highlight available controls, or start an optional **Walkthrough** to guide a review.
+- **Interactive Play Mode** — Screens share in-memory state. Use the **Viewport Switcher** to compare text wrapping and control spacing at different phone sizes or web breakpoints. The screen reflows at the selected size and scales to fit. Canvas screens and connectors stay in place. Click a static area to highlight available controls or start a guided **Walkthrough**.
 - **Scenario Switcher** — Switch between **Normal**, **Empty**, **Loading**, and retryable **Error** states, or add product-specific scenarios.
 - **Mutually exclusive review modes**
   - **Edit (`E`)** — Edit text in place. Changes are logged and reapplied when screens render again.
@@ -33,7 +33,9 @@
 
 ## Try the Demo
 
-Download [`yiyue-prototype.html`](yiyue-prototype.html) and open it directly in a modern browser. No dependencies are required. Explore the grouped canvas, page directory, bidirectional flows, and style overview. In Play, follow the five-step walkthrough and try recovering from the error state. Test all four review modes with `E`, `A`, `S`, and `C`.
+Download [`yiyue-prototype.html`](yiyue-prototype.html) and open it directly in a modern browser. No dependencies are required. Explore the grouped canvas, page directory, bidirectional flows, and style overview.
+
+In **Play**, switch between **375 × 812**, **390 × 844** (default), and **430 × 932**. Open an article and compare its headline and action buttons across sizes. Try the five-step walkthrough, recover from the error state, and test the four review modes with `E`, `A`, `S`, and `C`.
 
 The current browser saves notes and edit history in local storage. The HTML file itself contains no personal notes. Export the Markdown to share feedback. Storage policies for local files (`file://`) vary by browser.
 
@@ -73,12 +75,14 @@ For a new prototype, place each placeholder on its own line inside a dedicated `
 ```html
 <style>
 /* @inline:assets/flows.css */
+/* @inline:assets/viewport-switcher.css */
 /* @inline:assets/review.css */
 /* @inline:assets/specs.css */
 /* @inline:assets/changelog.css */
 </style>
 <script>
 // @inline:assets/flows.js
+// @inline:assets/viewport-switcher.js
 // @inline:assets/review.js
 // @inline:assets/specs.js
 // @inline:assets/changelog.js
@@ -123,6 +127,7 @@ node scripts/inline-assets.mjs --check review.html
 │   ├── flows.{js,css}        # Bidirectional flow connectors & endpoint focus
 │   ├── style-overview.{js,css} # Collapsible visual overview card
 │   ├── preview-hints.{js,css}  # Static-click interactive control hints in Play
+│   ├── viewport-switcher.{js,css} # Phone sizes & web breakpoints in Play
 │   ├── walkthrough.{js,css}  # Guided Play walkthrough bar
 │   ├── review.{js,css}       # Copy editing (E) & persistent DOM annotations (A)
 │   ├── specs.{js,css}        # Requirements mode (S) & product summary export
