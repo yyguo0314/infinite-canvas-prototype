@@ -28,20 +28,22 @@
 
 ## Features
 
+New prototypes open in Play. The top bar keeps **Canvas**, **Play**, **Edit** and **Annotate** in view. Open **⋯** for Notes, Specs and Changes. In Play, this menu also offers viewport sizes and a guided walkthrough.
+
 - **Infinite Canvas** — Pan and zoom on a dot grid, browse grouped screens in the floating **Page Directory**, and collapse the **Style Overview** card. Use the **Flow Filter** to focus on one business flow. Other connectors fade in place. Click a line or label to highlight both endpoints.
 - **Theme and language** — Open Settings at the top right in Canvas or Play. Choose Light, Dark or System and Simplified Chinese, English or System. Both settings start on System and are saved independently. The first supported browser language wins, with English as the fallback. Product designs, authored text and notes stay intact.
-- **Interactive Play Mode** — Screens share in-memory state. Use the **Viewport Switcher** to compare text wrapping and control spacing at different phone sizes or web breakpoints. The screen reflows at the selected size and scales to fit. Canvas screens and connectors stay in place. Click a static area to highlight available controls or start a guided **Walkthrough**.
-- **Scenario Switcher** — Switch between **Normal**, **Empty**, **Loading**, and retryable **Error** states, or add product-specific scenarios.
+- **Interactive Play Mode** — Switch between Canvas and Play without losing the active screen, scroll position, form drafts or product state during the session. Change the viewport size to compare text wrapping and control spacing at different phone sizes or web breakpoints. Click a static area to highlight available controls.
+- **Scenario Switcher** — Use the dropdown next to the Play page picker to switch between **Normal**, **Empty**, **Loading**, retryable **Error** and product-specific scenarios.
 - **Mutually exclusive review modes**
   - **Edit (`E`)** — Edit text in place. Changes are logged and reapplied when screens render again.
-  - **Annotate (`A`)** — Attach notes to elements. **Copy for AI** exports open notes with stable IDs, targets, original feedback and the direct text edit log.
+  - **Annotate (`A`)** — Attach notes to elements. Note badges appear only while annotating or viewing Notes. **Copy for AI** exports open notes with stable IDs, targets, original feedback and the direct text edit log.
   - **Specs (`S`)** — Attach business rules and edge cases to screen elements. Use the drawer footer to preview or copy a **Product Summary** in Markdown for requirements documents and review notes.
   - **Changelog (`C`)** — Review what changed and why. Visible additions and updates have teal badges numbered to match the drawer. Removed items appear only in the drawer list. Pass the same release data to the product summary to include the changelog.
 
 ### Revise and verify individual notes
 
 1. Copy the Markdown from **Notes** and tell your agent which notes to address. The agent adds their IDs to `noteIds` on the corresponding changelog items. [Integration example](SKILL.md#wire-the-changelog-into-the-html接入本轮变更)
-2. Reopen the same file in your browser. Notes marked **To verify** show what changed and why. Select **Show change** to try the control. Removed items show the reason for removal.
+2. Reopen the same file in your browser. Expand a note marked **To verify** to see what changed and why. Select **Show change** to try the control. Removed items show the reason for removal. Use **More** to edit or delete the note.
 3. Return to **Notes** and choose **Pass** or **Needs work** for each revision. Passing resolves the note. A failed check puts it back in the next AI export. **History** retains the changes and results across revisions.
 
 Notes and edit history live in browser storage. Keep the same browser profile, file path and prototype ID. Sharing the HTML includes the changelog and reference IDs. Personal feedback and verification history stay in the browser. Storage policies for local files (`file://`) vary by browser.
@@ -91,6 +93,7 @@ For a new prototype, place each placeholder on its own line inside a dedicated `
 </script>
 <style>
 /* @inline:assets/preferences.css */
+/* @inline:assets/camera.css */
 /* @inline:assets/flows.css */
 /* @inline:assets/viewport-switcher.css */
 /* @inline:assets/review.css */
@@ -98,6 +101,7 @@ For a new prototype, place each placeholder on its own line inside a dedicated `
 /* @inline:assets/changelog.css */
 </style>
 <script>
+// @inline:assets/camera.js
 // @inline:assets/flows.js
 // @inline:assets/viewport-switcher.js
 // @inline:assets/review.js
@@ -106,7 +110,7 @@ For a new prototype, place each placeholder on its own line inside a dedicated `
 </script>
 ```
 
-Place the preferences script in the document head and the other scripts after the markup. Follow the [theme and language guide](SKILL.md#theme-and-language主题和语言) to add the settings slot, bind toolbar labels and call `PrototypePreferences.mount()`. Existing prototypes need these wiring steps, too.
+Place the preferences script in the document head and the other scripts after the markup. When upgrading existing HTML, follow the [toolbar example](SKILL.md#theme-and-language主题和语言) to wire More tools and the scenario dropdown. Replace existing pan and zoom handlers with the [camera component](SKILL.md#canvas-camera-and-scrolling). The sync script only updates marked assets and leaves host markup and product logic intact.
 
 Replace `prototype.html` with the path to your prototype. Run the sync command for your workflow, then use `--check` on the file you plan to share. This read-only check exits with a nonzero status if a block is stale or a marker is invalid.
 
@@ -129,7 +133,7 @@ node scripts/inline-assets.mjs --check review.html
 | `S` | Toggle **Requirements (Specs)** mode and product summary drawer |
 | `C` | Toggle **Changelog** highlight mode (`Cmd+C` / `Ctrl+C` are never intercepted) |
 | `←` / `→` | Move between steps while Play **Walkthrough** is active |
-| `Esc` | Close Settings first if open, then discard the current text or note draft on the next press. With no draft, close the active drawer, review mode, directory, or walkthrough and return focus to its button. |
+| `Esc` | Close More tools or Settings first, then discard the current draft on the next press. With no draft, close the active drawer, review mode, directory, or walkthrough and return focus to its button. |
 
 ## Preparing a release
 
@@ -162,7 +166,8 @@ The [release workflow](.github/workflows/release.yml) runs checks on `main` and 
 │   └── inline-assets.mjs     # Zero-dependency single-file HTML asset bundler & checker
 ├── assets/                   # Reusable zero-dependency CSS/JS modules
 │   ├── icon.svg              # Skill icon
-│   ├── preferences.{js,css} # Theme and language settings
+│   ├── preferences.{js,css} # Toolbar, theme and language settings
+│   ├── camera.{js,css}       # Canvas zoom, pan and scroll retention
 │   ├── canvas-nav.{js,css}   # Canvas sections & page directory
 │   ├── flows.{js,css}        # Bidirectional flow connectors & endpoint focus
 │   ├── style-overview.{js,css} # Collapsible visual overview card

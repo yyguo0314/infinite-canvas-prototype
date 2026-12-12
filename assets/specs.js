@@ -187,7 +187,8 @@ window.PrototypeSpecs = (() => {
   }
 
   function mount({ groups, locate, onToggle, summary } = {}) {
-    const tools = document.querySelector('[data-review-tools]');
+    const more = document.querySelector('[data-review-more]');
+    const tools = more || document.querySelector('[data-review-tools]');
     if (!tools || typeof locate !== 'function') throw new Error('Specs require data-review-tools and a locate callback.');
     const root = document.documentElement;
     const panel = element('aside', '', 'ics-panel');
@@ -213,7 +214,7 @@ window.PrototypeSpecs = (() => {
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-keyshortcuts', 'S');
     toggle.setAttribute('aria-controls', panel.id);
-    tools.insertBefore(toggle, tools.querySelector('.icc-toggle, [data-review-drawer]'));
+    tools.insertBefore(toggle, tools.querySelector(more ? '.icc-toggle' : '.icc-toggle, [data-review-drawer]'));
 
     const rules = [];
     const ruleGroups = [];
@@ -244,7 +245,7 @@ window.PrototypeSpecs = (() => {
 
     function close() {
       setActive(false);
-      toggle.focus({ preventScroll: true });
+      (more ? document.querySelector('.ic-more-trigger') : toggle)?.focus({ preventScroll: true });
     }
 
     function setActive(next) {
@@ -262,6 +263,7 @@ window.PrototypeSpecs = (() => {
       }
       onToggle?.(active);
       refresh();
+      if (active && more) panel.querySelector('.ics-close').focus({ preventScroll: true });
     }
 
     async function select(rule, fromPin = false) {

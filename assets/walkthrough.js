@@ -120,7 +120,10 @@ window.PrototypeWalkthrough = (() => {
       panel.hidden = true;
       toggle.setAttribute('aria-expanded', 'false');
       onLayout?.();
-      if (restoreFocus) toggle.focus({ preventScroll: true });
+      if (restoreFocus) {
+        const trigger = toggle.closest('[data-more-tools]') ? document.querySelector('.ic-more-trigger') : toggle;
+        trigger?.focus({ preventScroll: true });
+      }
     }
 
     function setView(view) {

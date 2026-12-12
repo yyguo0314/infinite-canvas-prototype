@@ -26,13 +26,13 @@ Include the following layers in a single `.html` file. Inline styles, scripts, a
 2. **Real Interactive Screens + Play Mode（真实交互 + 单屏预览）**
    - Every screen is real interactive HTML/JS backed by a shared in-memory `state` object (not static mockups).
    - Forms, tabs, filters, checkboxes, creation drawers, and cross-screen selections MUST actually mutate `state` and re-render in sync across screens.
-   - Include a top toolbar toggle between **无限画布 (Canvas)** and **交互预览 (Play)**. Center the active screen in Play and include a quick screen switcher.
-   - Give Play a compact **预览尺寸 (Viewport Switcher)** for checking line breaks, truncation and control spacing. Keep the global toolbar on one scrollable line. Preserve the current page, dialog and product state when changing sizes.
+   - Open new prototypes in **预览 (Play)** on the starting screen, ready for interaction. Keep **画布 (Canvas)**, **预览**, **编辑** and **批注** on the top bar. Put secondary tools in **更多工具 (More tools)** beside Settings. Start with all menus, drawers and inspection modes closed.
+   - Keep the page and scenario pickers together in Play. Offer **预览尺寸 (Viewport size)** in More tools. Preserve the current page, scroll positions, dialog, form drafts and shared product state on view and size changes.
    - In Play, the fallthrough path of a click on static content briefly outlines visible, wired controls in the current screen or open dialog. Inline [preview-hints.css](assets/preview-hints.css) and [preview-hints.js](assets/preview-hints.js), then call `PrototypePreviewHints.show(surface, selector)` with a selector for the prototype's working controls. Let real actions and review modes handle their own clicks.
    - Offer **流程导览** in Play for a short review path with steps that prepare the real screens and scenarios. Start with the guide closed so the prototype is immediately interactive.
 
 3. **Scenario State Switcher（多场景状态切换）**
-   - Include a top toolbar segmented control with **默认 (Normal)** | **无内容 (Empty)** | **加载中 (Loading)** | **异常 (Error)**.
+   - Show one native select in Play with **默认 (Normal)**, **无内容 (Empty)**, **加载中 (Loading)** and **异常 (Error)**. Bind it to the same scenario state used by the screens, guide and retry action.
    - **Normal** uses realistic domain data.
    - **Empty** explains why there is no content and offers a working next step suitable for the product.
    - **Loading** uses pulsing skeletons that match the final content geometry.
@@ -46,8 +46,8 @@ Include the following layers in a single `.html` file. Inline styles, scripts, a
 
 5. **Real-DOM Annotation & AI Feedback Loop — Shortcut `A`（DOM 批注与回流闭环）**
    - Mark major interactive blocks and controls with `data-proto-el="<id>"` and `data-selector="ScreenName > css.selector"`. Keep targets unique within a screen and reuse their identifiers across Canvas and Play.
-   - Hover to see the highlighted target and selector. Click to open a focused description field. A description is the only input. **保存**, Ctrl/Cmd+Enter, or leaving the composer saves a nonempty description and adds a violet numeric badge at the selected point. Use the same badge number in the drawer. Click a badge or **修改** in the drawer to change the description. Escape or **取消** discards the current draft.
-   - **批注记录** shows each note as **待处理** (Open), **待复验** (To verify), or **已解决** (Resolved). A linked change includes the version, summary and reason. **定位改动** closes the drawer and highlights the changed control for testing. Reopen the drawer to record **通过** (Pass) or **未通过** (Needs work). **历史** keeps the changes and verdicts alongside note revisions, deletions and direct edits.
+   - Hover to see the highlighted target and selector. Click to write a description. **保存**, Ctrl/Cmd+Enter, or leaving the composer saves a nonempty description. Escape or **取消** discards the draft. Violet numbers appear only while annotating or browsing notes. Ordinary product clicks must reach the underlying controls. Click a badge to edit the note.
+   - **更多工具 → 批注记录** shows the number, feedback and status (**待处理**, **待复验**, **已解决**). Expand a note for linked changes, location and verdicts. **更多** contains **修改** and **删除**. **定位改动** closes the drawer and highlights the changed control for testing. Reopen the drawer to record **通过** (Pass) or **未通过** (Needs work). **历史** keeps the changes and verdicts alongside note revisions, deletions and direct edits.
    - Keep export actions in a fixed drawer footer below the scrollable list. **预览导出** shows the exact Markdown text for checking or manual copying. **复制给 AI** exports only notes awaiting work and the direct text edit log. Each **Note ID** is the original creation event ID and survives edits and reopening. The history tab previews and copies all events.
 
    ```markdown
@@ -85,12 +85,14 @@ Use [inline-assets.mjs](scripts/inline-assets.mjs) when generating or upgrading 
 </script>
 <style>
 /* @inline:assets/preferences.css */
+/* @inline:assets/camera.css */
 /* @inline:assets/review.css */
 /* @inline:assets/specs.css */
 /* @inline:assets/changelog.css */
 </style>
 <!-- After the prototype markup -->
 <script>
+// @inline:assets/camera.js
 // @inline:assets/review.js
 // @inline:assets/specs.js
 // @inline:assets/changelog.js
@@ -109,35 +111,71 @@ node scripts/inline-assets.mjs --check review.html
 
 ### Canvas Camera and Scrolling
 
-- Use one stage transform with `transform-origin: 0 0` and offsets in viewport pixels. Accumulate **every** wheel or drag input and write the transform once per `requestAnimationFrame`. For a viewport-local pointer `p`, use `p - (p - offset) * (newScale / oldScale)` on each axis. Normalize wheel units, reuse viewport bounds until they change, and update the percentage only when its displayed value changes.
-- Allow Fit, group and connector navigation below 35%. Keep the lower of the fitted scale and 35% as the manual minimum until the next navigation, so zooming out never zooms in and `+` then `-` returns to Fit. When a gesture interrupts a transition, take its starting pose from the **displayed** transform before cancelling the animation. Discard pending gesture writes when navigation or Play takes over.
-- During continuous zoom, apply `will-change: transform` to the stage and release it after input settles so text can sharpen. Transform a repeating grid tile on a separate layer to avoid repainting the full background. On icon-heavy screens, `contain: paint` can reduce repainting for fixed-size SVG icons whose artwork fits inside their bounds. Keep camera movement independent of screen rendering, connector measurement and product layout.
-- Preserve native scrolling inside screens and tools. Allow Ctrl/Meta + wheel or trackpad pinch to zoom the canvas over a screen. In Play, leave scrolling to the product.
+Inline [camera.css](assets/camera.css) and [camera.js](assets/camera.js). Give the viewport a definite size. Place an empty `<div id="pan-surface" aria-hidden="true"></div>` directly before the stage inside it. Size the stage to its contents. Keep tools outside the stage and pan surface. The camera owns the grid, pointer capture, wheel handling, animation and stage transform. Remove older copies of those handlers and transform transitions when upgrading.
+
+```js
+const camera = PrototypeCamera.mount({
+  viewport: document.querySelector('#viewport'),
+  surface: document.querySelector('#pan-surface'),
+  stage: document.querySelector('#canvas-stage'),
+  zoomLabel: document.querySelector('#zoom-value')
+});
+
+function switchView(view) {
+  camera.setView(view, () => {
+    state.view = view;
+    workspace.dataset.view = view;
+    updateToolbar(); // Keep the current screen selected. Update view controls and Play tools.
+    layoutActiveView(); // Fit the active Play screen or its Canvas frame via camera.moveTo.
+  });
+  refreshComponents(); // Refresh pins, directory and flows after scroll offsets are restored.
+}
+```
+
+- Call `switchView('play')` once after mounting. Keep one DOM tree for both views. Use CSS to show only the selected frame in Play. Mark nested scrolling regions with `data-scroll-key`. The camera remembers offsets on these elements and the screen nodes during synchronous layout. Keep form values in shared state on input. A view toggle must not call product navigation, reset data, replace screen HTML or dismiss a dialog.
+- For Fit, directory, Play and connector navigation compute offsets in viewport pixels. Return `camera.moveTo({ x, y, scale }, smooth)` from the host's fit function to await smooth navigation. Use `camera.zoomTo(camera.scale * 1.15)` or divide by 1.15 for the zoom buttons. A fit below 35% becomes the new manual minimum. The optional `onGesture(pose)` callback can update host camera state once per frame. Keep product rendering and flow measurement out of this callback.
+- Drag or wheel on empty space to pan or zoom. Inside screens preserve native scrolling and reserve Ctrl/Meta + wheel for pointer-centered zoom. Play leaves scrolling to the product. Keep interactive frame controls outside the screen reachable with `pointer-events: auto`.
 - Verify on a populated canvas. Try sustained zoom in both directions, Fit then minus, reversing midway through a transition, rapid pan, and scrolling screens in both views. Check cursor anchoring, frame intervals, connector alignment, final text clarity and that a pending frame cannot move the next view.
 
 ### Theme and Language（主题和语言）
 
-Inline [preferences.js](assets/preferences.js) and [preferences.css](assets/preferences.css) once as shown above. Use the same stable `data-prototype-id` on `<html>` as review. Wrap the existing scrollable toolbar and put the gear slot **outside** the scroller so it stays reachable on small screens.
+Inline [preferences.js](assets/preferences.js) and [preferences.css](assets/preferences.css) once as shown above. Use the same stable `data-prototype-id` on `<html>` as review. Keep More tools and Settings outside the scrollable strip, above the drawers.
 
 ```html
 <header class="ic-pref-bar">
   <div class="cs-toolbar">
     <button type="button" data-view-button="canvas" data-ui-en="Canvas">画布</button>
     <button type="button" data-view-button="play" data-ui-en="Play">预览</button>
-    <!-- Existing scenario controls and other tools -->
     <div data-review-tools></div>
   </div>
-  <div data-preferences></div>
+  <div data-preferences>
+    <div data-more-tools hidden>
+      <div data-review-more></div>
+      <div data-walkthrough-tools></div>
+      <div data-viewport-tools hidden></div>
+    </div>
+  </div>
 </header>
+<!-- In the Play controls, next to the page picker -->
+<select data-scenario-picker aria-label="场景" data-ui-aria-en="Scenario">
+  <option value="normal" data-ui-en="Normal">默认</option>
+  <option value="empty" data-ui-en="Empty">无内容</option>
+  <option value="loading" data-ui-en="Loading">加载中</option>
+  <option value="error" data-ui-en="Error">异常</option>
+</select>
 <script>
   PrototypePreferences.mount();
+  const picker = document.querySelector('[data-scenario-picker]');
+  picker.addEventListener('change', () => changeScenario(picker.value));
+  const scenarios = Array.from(picker.options, option => ({ get title() { return option.textContent; } }));
 </script>
 ```
 
+- Set `picker.value = state.scenario` in `updateToolbar()` after every scenario change, including retry and guide preparation. Keep the option values stable and append any custom scenarios. On upgrade, replace the segmented buttons, remove fixed-width groups and move the existing guide and size slots into More tools. Keep each slot unique. Older hosts without these slots retain their inline review buttons.
 - Mount once after the host controls exist, before mounting other components. Use `--ic-canvas`, `--ic-grid`, `--ic-surface`, `--ic-border`, `--ic-ink`, `--ic-muted`, `--ic-track`, `--ic-selected` and `--ic-accent` / `--ic-on-accent` for host tools. Replace fixed tool colors and old per-component overrides. Keep the menu outside clipping and stacking contexts. Give product screens and samples their own language, color scheme and palette.
-- Mark only text-only tool labels with `data-ui-en` alongside their Chinese text. Use `data-ui-aria-en` and `data-ui-title-en` with Chinese `aria-label` and `title`. Include scenario, view, zoom and preview controls. For generated tools, use `PrototypePreferences.bind(element, zh, en, attribute?)` or recompute dynamic text with `PrototypePreferences.t(zh, en)` on `document`'s `prototype:languagechange`. Use a getter for a translated scenario title in a summary, e.g. `get title() { return button.textContent; }`.
+- Mark only text-only tool labels with `data-ui-en` alongside their Chinese text. Use `data-ui-aria-en` and `data-ui-title-en` with Chinese `aria-label` and `title`. Include scenario, view, zoom and preview controls. For generated tools, use `PrototypePreferences.bind(element, zh, en, attribute?)` or recompute dynamic text with `PrototypePreferences.t(zh, en)` on `document`'s `prototype:languagechange`.
 - Theme follows system changes until Light or Dark is selected. Language takes the first Chinese or English entry in browser preference order, maps all Chinese variants to Simplified Chinese, and falls back to English. The two settings are saved separately per prototype when browser storage is available. Earlier files without the preference assets keep the original Chinese component defaults.
-- Never translate authored page names, flow labels, walkthrough text, rules, user edits, or notes. Keep AI export fields and target identifiers stable. Summary and history headings follow the interface. Switch in place, retaining dialogs, drafts, filters, current guide step, zoom and review mode. Escape closes Settings before any underlying draft or drawer.
+- Never translate authored page names, flow labels, walkthrough text, rules, user edits, or notes. Keep AI export fields and target identifiers stable. Summary and history headings follow the interface. Switch in place, retaining dialogs, drafts, filters, current guide step, zoom and review mode. Escape closes More tools or Settings before any underlying draft or drawer.
 - Verify both languages and themes, system changes, reload, narrow toolbar access and both export previews in the standalone HTML.
 
 ### Wire the Flow Component into the HTML（接入流程连线）
@@ -166,7 +204,7 @@ const flowLayer = PrototypeFlows.mount({
     return fitCanvasToBounds(bounds); // Use the prototype's existing pan/zoom functions.
   }
 });
-flowLayer.setView(canvas.view);
+flowLayer.setView(state.view);
 ```
 
 - Give related flows the same optional `group` string in product language. The bar requires `filterContainer` and at least two distinct nonempty names after trimming. It starts with **全部** and lists groups in first-seen order. The product summary includes every route and prefixes grouped routes with their business names.
@@ -190,7 +228,7 @@ flowLayer.setView(canvas.view);
 
 ### Wire the Play Viewport Switcher（接入 Play 多机型与断点预览）
 
-Inline [viewport-switcher.css](assets/viewport-switcher.css) and [viewport-switcher.js](assets/viewport-switcher.js). Put an empty `<div data-viewport-tools hidden></div>` in the Play page picker, outside the scaled stage.
+Inline [viewport-switcher.css](assets/viewport-switcher.css) and [viewport-switcher.js](assets/viewport-switcher.js). Use the existing `[data-viewport-tools]` slot in More tools.
 
 ```js
 const sizes = PrototypeViewportSwitcher.mount({
@@ -207,15 +245,15 @@ const sizes = PrototypeViewportSwitcher.mount({
 function applyPlaySize({ width, height }) {
   stage.style.setProperty('--play-width', width + 'px');
   stage.style.setProperty('--play-height', height + 'px');
-  if (canvas.view !== 'play') return;
-  canvas.layoutReview(); // Fit the new layout in the host's available Play area.
+  if (state.view !== 'play') return;
+  layoutActiveView(); // Fit the new layout in the host's available Play area.
   review.refresh();
   specs.refresh();
   changelog.refresh();
   walkthrough.refresh();
 }
 
-sizes.setView(canvas.view);
+sizes.setView(state.view);
 applyPlaySize(sizes.getPreset());
 ```
 
@@ -226,7 +264,7 @@ applyPlaySize(sizes.getPreset());
 
 ### Wire the Play Walkthrough（接入 Play 流程导览）
 
-- Inline [walkthrough.css](assets/walkthrough.css) and [walkthrough.js](assets/walkthrough.js). Call `PrototypeWalkthrough.mount({ tools, scope, steps, prepare, onLayout })` with a compact trigger slot and a scope containing the screens. Each step has `screen`, `target` (its `data-proto-el`), `title` and a one-sentence `point`. Add scenario or fixture fields as needed by the host.
+- Inline [walkthrough.css](assets/walkthrough.css) and [walkthrough.js](assets/walkthrough.js). Call `PrototypeWalkthrough.mount({ tools, scope, steps, prepare, onLayout })` with `[data-walkthrough-tools]` in More tools and a separate scope containing the screens. Each step has `screen`, `target` (its `data-proto-el`), `title` and a one-sentence `point`. Add scenario or fixture fields as needed by the host.
 - In `prepare(step, { signal })`, apply the step's scenario and transient UI state through the host, then switch screens and bring the target into view. Resolve once the DOM is ready. Use the abort signal for delayed work. Keep real product controls operative during the demonstration.
 - Call `setView(view)` when the view is initialized or changes and `refresh()` after screen or scenario renders. Fit Play above the guide in `onLayout` so the target remains visible. The guide uses `--review-panel-bottom`, clears its highlight on exit, and closes when review modes activate. Arrow keys move between steps and Escape closes the guide while focus is outside text entry and IME composition.
 
@@ -301,7 +339,7 @@ const changelog = PrototypeChangelog.mount({ ...release, locate, onToggle: layou
 - Choose the visual theme, typography, colors and component style for the actual product and its audience.
 - Use a clear visual hierarchy and realistic domain copy. Replace placeholder `Lorem ipsum` and connect every actionable button to working behavior.
 - Show messages and confirmations in the prototype UI using toasts or modals. Avoid browser-native `alert()`, `confirm()`, and `prompt()`.
-- Keep the top toolbar on one line with horizontal scrolling where needed. Show uppercase `<kbd>` hints beside **编辑 E**, **批注 A**, **说明 S** and **变更 C**.
+- Keep the top toolbar on one line. Use uppercase `<kbd>` hints for **编辑 E**, **批注 A**, **说明 S** and **变更 C**. On phones, hide inline key hints, keep the four primary actions reachable and check that the note input and Save button remain visible above the software keyboard.
 
 ---
 

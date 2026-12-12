@@ -76,6 +76,28 @@
 }
 .ic-pref-bar > :first-child { display: flex; flex-wrap: nowrap; overflow: auto hidden; }
 .ic-pref-bar > :first-child > * { flex: none; }
+:where(.ic-pref-bar:has([data-more-tools])) { position: relative; }
+.ic-pref-bar:has([data-more-tools]) { z-index: 10010; }
+.ic-pref-bar:has(:is(.ic-pref-trigger, .ic-more-trigger)[aria-expanded="true"]) { z-index: 10013; }
+:where(.ic-pref-bar:has([data-more-tools]) > :first-child) {
+  gap: 6px;
+  padding: 8px 12px;
+  align-items: center;
+}
+:where(.ic-pref-bar:has([data-more-tools])) [data-view-button] {
+  border: 0;
+  border-radius: 7px;
+  padding: 6px 12px;
+  color: var(--ic-muted);
+  background: transparent;
+  font: 600 14px/1.4 system-ui, sans-serif;
+  white-space: nowrap;
+  cursor: pointer;
+}
+:where(.ic-pref-bar:has([data-more-tools])) [data-view-button][aria-pressed="true"] {
+  background: var(--ic-accent);
+  color: var(--ic-on-accent);
+}
 [data-preferences] {
   position: relative;
   display: flex;
@@ -84,7 +106,7 @@
   color: var(--ic-ink);
   font: 13px/1.4 system-ui, sans-serif;
 }
-.ic-pref-trigger {
+.ic-pref-trigger, .ic-more-trigger {
   display: grid;
   place-items: center;
   width: 34px;
@@ -96,11 +118,11 @@
   color: var(--ic-muted);
   cursor: pointer;
 }
-.ic-pref-trigger:is(:hover, [aria-expanded="true"]) {
+:is(.ic-pref-trigger, .ic-more-trigger):is(:hover, [aria-expanded="true"]) {
   color: var(--ic-ink);
   background: var(--ic-hover);
 }
-#ic-pref-panel {
+#ic-pref-panel, [data-more-tools] {
   position: absolute;
   z-index: 10010;
   inset: calc(100% + 6px) 10px auto auto;
@@ -115,7 +137,42 @@
   border-radius: 12px;
   box-shadow: 0 10px 28px #0002, 0 2px 6px #0001;
 }
-#ic-pref-panel[hidden] { display: none; }
+#ic-pref-panel[hidden], [data-more-tools][hidden] { display: none; }
+[data-more-tools] {
+  width: min(268px, calc(100vw - 20px));
+  padding: 6px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-more-tools] [data-review-more] > button, [data-more-tools] .icw-toggle:not([hidden]) {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 7px;
+  font: 500 14px/1.4 system-ui, sans-serif;
+}
+[data-more-tools] .icw-toggle[hidden] { display: none; }
+[data-more-tools] kbd { font: inherit; font-size: 12px; opacity: .75; }
+[data-more-tools] .icv-switcher:not([hidden]) {
+  margin: 6px 4px 4px;
+  display: flex;
+  flex-wrap: wrap;
+}
+[data-more-tools] .icv-switcher button { flex: auto; padding: 8px 4px; }
+[data-scenario-picker] {
+  color-scheme: var(--ic-scheme);
+  background: var(--ic-surface);
+  color: var(--ic-ink);
+  border: 1px solid var(--ic-border);
+  border-radius: 7px;
+  padding: 5px 7px;
+  max-width: min(12em, 42vw);
+  font: 500 13px/1.4 system-ui, sans-serif;
+  cursor: pointer;
+}
 #ic-pref-panel fieldset { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; gap: 4px; }
 #ic-pref-panel fieldset + fieldset { margin-top: 15px; }
 #ic-pref-panel legend { padding: 0; margin-bottom: 7px; font-weight: 650; }
@@ -133,12 +190,24 @@
 }
 #ic-pref-panel label:hover span { background: var(--ic-hover); }
 #ic-pref-panel input:checked + span { color: var(--ic-on-accent); background: var(--ic-accent); }
-.ic-pref-trigger:focus-visible, #ic-pref-panel input:focus-visible + span {
+:is(.ic-pref-trigger, .ic-more-trigger, [data-scenario-picker]):focus-visible, #ic-pref-panel input:focus-visible + span {
   outline: 2px solid var(--ic-focus);
   outline-offset: 1px;
 }
 @media (max-width: 670px) {
-  [data-preferences] { padding-inline: 4px 7px; }
+  [data-preferences] { padding-inline: 2px 4px; }
+  .ic-pref-bar:has([data-more-tools]) > :first-child { gap: 4px; padding: 4px; }
+  .ic-pref-bar:has([data-more-tools]) > :first-child > :is([data-review-tools], :has(> [data-view-button])) {
+    min-width: max-content;
+    gap: 2px;
+  }
+  .ic-pref-bar:has([data-more-tools]) :is([data-view-button], [data-review-tools] > button) {
+    padding: 6px 7px;
+    min-height: 34px;
+    font-size: 13px;
+  }
+  .ic-pref-bar:has([data-more-tools]) [data-review-tools] kbd { display: none; }
+  [data-more-tools] .icv-switcher button { min-height: 34px; }
 }
 @media (forced-colors: active) {
   #ic-pref-panel input:checked + span { outline: 2px solid Highlight; }

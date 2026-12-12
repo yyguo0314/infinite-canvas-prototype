@@ -23,6 +23,7 @@ window.PrototypeReview = (() => {
 
   function mount({ locate } = {}) {
     const tools = document.querySelector('[data-review-tools]');
+    const moreTools = document.querySelector('[data-review-more]');
     const project = document.documentElement.dataset.prototypeId;
     if (!project || !tools) throw new Error('Review requires data-prototype-id and data-review-tools');
     const prefix = 'prototype-review/v1/' + encodeURIComponent(project) + '/';
@@ -37,7 +38,7 @@ window.PrototypeReview = (() => {
     let notes, edits, timeline;
     let mode = '', view = 'notes', active = null, hovered = null, frame = 0;
     let storageIssue, noticeTimer, composingTarget, pinFrame;
-    let currentVersion, testingScreen, navigation = 0;
+    let currentVersion, navigation = 0;
 
     function surface(tag, cls) {
       const node = el(tag, undefined, 'icr-ui ' + cls);
@@ -46,6 +47,7 @@ window.PrototypeReview = (() => {
       return node;
     }
     const panel = surface('aside', 'icr-panel');
+    panel.id = 'icr-panel';
     bind(panel, '批注面板', 'Notes panel', 'aria-label');
     const pop = surface('section', 'icr-pop');
     const tip = surface('div', 'icr-tip');
@@ -247,12 +249,15 @@ window.PrototypeReview = (() => {
           node.textContent = patch.after;
         }
       });
+      renderPins();
+    }
+
+    function renderPins() {
       for (const { pin } of pins) pin.remove();
       pins.length = 0;
+      if (mode !== 'note' && panel.hidden) return;
       for (const note of notes.values()) {
         if (!unresolved(note)) continue;
-        // Pins on nested elements can also intercept the click being tested.
-        if (testingScreen === note.screen) continue;
         for (const target of targets(note.screen, 'data-proto-el', note.target)) {
           const pin = button(String(note.number), e => {
             e.stopPropagation();
@@ -324,39 +329,50 @@ window.PrototypeReview = (() => {
       return change;
     }
 
+    let expanded = new Set();
     function noteRow(note) {
       const row = el('article');
       row.dataset.status = note.status;
-      const heading = el('div', undefined, 'icr-note-heading');
-      heading.append(el('strong', note.number, 'icr-number'), el('small', note.selector),
+      const details = el('details', undefined, 'icr-note');
+      details.dataset.noteId = note.id;
+      details.open = expanded.has(note.id);
+      const heading = el('summary', undefined, 'icr-note-heading');
+      heading.append(el('strong', note.number, 'icr-number'), el('span', note.text, 'icr-note-text'),
         el('small', t(...statuses[note.status]), 'icr-status icr-' + note.status));
-      row.append(heading, el('p', note.text));
+      details.append(heading, el('small', note.selector));
 
       const changes = note.change?.changes || [];
-      for (const item of changes) row.append(changeDetails(note, item));
+      for (const item of changes) details.append(changeDetails(note, item));
 
       const actions = el('div', undefined, 'icr-actions');
-      const modify = button(t('修改', 'Edit'), () => compose(modify, note));
-      if (active?.note?.id === note.id && panel.contains(active.anchor)) active.anchor = modify;
       if (note.status === 'pending' && note.change.version !== currentVersion) {
         const version = note.change.version;
-        row.append(el('p', t('请打开 ' + version + ' 复验。', 'Open ' + version + ' to verify this change.')));
-        actions.append(button(t('退回修改', 'Send back'), () => append('reopen', { note: note.id })), modify);
+        details.append(el('p', t('请打开 ' + version + ' 复验。', 'Open ' + version + ' to verify this change.')));
+        actions.append(button(t('退回修改', 'Send back'), () => append('reopen', { note: note.id })));
       } else if (note.status === 'pending') {
         const result = { note: note.id, changeId: note.change.id };
         actions.append(button(t('通过', 'Pass'), () => append('pass', result), 'icr-primary'),
-          button(t('未通过', 'Needs work'), () => append('fail', result)), modify);
+          button(t('未通过', 'Needs work'), () => append('fail', result)));
       } else {
         const open = note.status === 'open';
         const linkedTarget = changes.some(item => item.screen === note.screen && item.target === note.target);
         if (!linkedTarget || note.change?.version !== currentVersion) {
           actions.append(button(t('定位', 'Locate'), () => locateNote(note)));
         }
-        actions.append(modify, button(open ? t('解决', 'Resolve') : t('重开', 'Reopen'),
+        actions.append(button(open ? t('解决', 'Resolve') : t('重开', 'Reopen'),
           () => append(open ? 'resolve' : 'reopen', { note: note.id })));
       }
-      actions.append(button(t('删除', 'Delete'), () => append('remove', { note: note.id })));
-      row.append(actions);
+      const more = el('details', undefined, 'icr-more');
+      const modify = button(t('修改', 'Edit'), () => compose(modify, note));
+      if (active?.note?.id === note.id && panel.contains(active.anchor)) {
+        active.anchor = modify;
+        more.open = true;
+      }
+      more.append(el('summary', t('更多', 'More')), modify,
+        button(t('删除', 'Delete'), () => append('remove', { note: note.id })));
+      actions.append(more);
+      details.append(actions);
+      row.append(details);
       return row;
     }
 
@@ -368,15 +384,26 @@ window.PrototypeReview = (() => {
       if (panel.hidden) return;
       const history = view === 'history';
       const header = el('header');
-      header.append(el('strong', t('批注记录', 'Notes')), button(t('关闭', 'Close'), toggleDrawer));
+      const focusedNote = document.activeElement?.closest('.icr-note')?.dataset.noteId;
       const previousList = panel.querySelector('.icr-panel-list');
-      if (previousList) listScroll[previousList.dataset.view] = previousList.scrollTop;
+      if (previousList) {
+        listScroll[previousList.dataset.view] = previousList.scrollTop;
+        if (previousList.dataset.view === 'notes') {
+          expanded = new Set([...previousList.querySelectorAll('.icr-note[open]')].map(row => row.dataset.noteId));
+        }
+      }
       const tabs = el('div', undefined, 'icr-actions icr-panel-tabs');
       for (const [name, label] of [['notes', t('批注', 'Notes')], ['history', t('历史', 'History')]]) {
-        const tab = button(label, () => { view = name; preview = false; renderPanel(); });
+        const tab = button(label, () => {
+          view = name;
+          preview = false;
+          renderPanel();
+          panel.querySelector('.icr-panel-tabs [aria-pressed="true"]').focus({ preventScroll: true });
+        });
         tab.setAttribute('aria-pressed', String(view === name));
         tabs.append(tab);
       }
+      header.append(tabs, button(t('关闭', 'Close'), toggleDrawer, 'icr-close'));
       const list = el('section', undefined, 'icr-panel-list');
       list.dataset.view = view;
       if (history) {
@@ -416,9 +443,15 @@ window.PrototypeReview = (() => {
         }
       }, 'icr-primary'));
       const outputScroll = panel.querySelector('.icr-export-text')?.scrollTop || 0;
-      panel.replaceChildren(header, tabs, preview ? output : list, footer);
+      panel.replaceChildren(header, preview ? output : list, footer);
       if (preview) output.scrollTop = outputScroll;
-      else list.scrollTop = listScroll[view];
+      else {
+        list.scrollTop = listScroll[view];
+        if (focusedNote) {
+          const heading = list.querySelector('[data-note-id="' + CSS.escape(focusedNote) + '"] > summary');
+          (heading || tabs.querySelector('[aria-pressed="true"]')).focus({ preventScroll: true });
+        }
+      }
     }
 
     async function locateNote(note, change) {
@@ -433,12 +466,10 @@ window.PrototypeReview = (() => {
       if (request !== navigation || panel.hidden) return;
       const target = [...targets(screen, 'data-proto-el', targetId)].find(n => isVisible(n) && n.getBoundingClientRect().width);
       if (!target) return message(['当前场景找不到该元素，记录已保留', 'Element unavailable in this scenario. Your note is saved.']);
-      if (change) {
-        toggleDrawer();
-        testingScreen = screen;
+      if (change || matchMedia('(max-width: 670px)').matches) {
+        setMode('');
         target.focus({ preventScroll: true });
-      }
-      renderScreens();
+      } else renderScreens();
       if (!locate) target.scrollIntoView({ block: 'center', inline: 'center', behavior: 'smooth' });
       const pin = !change && screenOf(target).querySelector('[data-note="' + CSS.escape(note.id) + '"]');
       (pin || target).animate([{ outline: '4px solid #4f46e5' }, { outline: '0 solid transparent' }], 900);
@@ -452,24 +483,25 @@ window.PrototypeReview = (() => {
     }
 
     function toggleDrawer() {
-      ++navigation;
-      finish(true);
-      panel.hidden = !panel.hidden;
-      if (!panel.hidden) {
-        setMode('');
-        document.dispatchEvent(new CustomEvent(activationEvent, { detail: 'notes' }));
-      }
-      renderPanel();
+      setMode('', panel.hidden);
+      const trigger = moreTools ? document.querySelector('.ic-more-trigger') : drawerButton;
+      (panel.hidden ? trigger : panel.querySelector('.icr-close'))?.focus({ preventScroll: true });
     }
 
     function position() {
       if (!active) return;
       const anchor = active.anchor.isConnected ? active.anchor : panel;
       const rect = anchor.getBoundingClientRect();
-      const left = Math.max(8, Math.min(rect.left, innerWidth - pop.offsetWidth - 8));
+      // A mobile keyboard can shrink or pan the visible area without resizing the layout viewport.
+      const viewport = window.visualViewport;
+      const x = viewport?.offsetLeft || 0, y = viewport?.offsetTop || 0;
+      const width = viewport?.width ?? innerWidth, height = viewport?.height ?? innerHeight;
+      pop.style.maxHeight = Math.max(0, height - 16) + 'px';
+      pop.style.maxWidth = Math.max(0, width - 16) + 'px';
+      const left = Math.max(x + 8, Math.min(rect.left, x + width - pop.offsetWidth - 8));
       const below = rect.bottom + 6;
-      const preferred = below + pop.offsetHeight <= innerHeight - 8 ? below : rect.top - pop.offsetHeight - 6;
-      const top = Math.max(8, Math.min(preferred, innerHeight - pop.offsetHeight - 8));
+      const preferred = below + pop.offsetHeight <= y + height - 8 ? below : rect.top - pop.offsetHeight - 6;
+      const top = Math.max(y + 8, Math.min(preferred, y + height - pop.offsetHeight - 8));
       pop.style.left = left + 'px';
       pop.style.top = top + 'px';
       frame = requestAnimationFrame(position);
@@ -549,28 +581,26 @@ window.PrototypeReview = (() => {
       tip.hidden = true;
     }
 
-    function setMode(next) {
+    function setMode(next, openDrawer = false) {
       ++navigation;
-      if (testingScreen) {
-        testingScreen = null;
-        renderScreens();
-      }
       finish(true);
       clearHover();
       mode = mode === next ? '' : next;
-      if (mode && !panel.hidden) {
-        panel.hidden = true;
+      if (panel.hidden === openDrawer) {
+        panel.hidden = !openDrawer;
         renderPanel();
       }
       document.documentElement.dataset.icrMode = mode;
       editButton.setAttribute('aria-pressed', String(mode === 'edit'));
       noteButton.setAttribute('aria-pressed', String(mode === 'note'));
-      if (mode) document.dispatchEvent(new CustomEvent(activationEvent, { detail: mode }));
+      if (mode || openDrawer) document.dispatchEvent(new CustomEvent(activationEvent, { detail: mode || 'notes' }));
+      renderPins();
     }
     const editButton = button('', () => setMode('edit'));
     const noteButton = button('', () => setMode('note'));
     const drawerButton = button('', toggleDrawer);
     drawerButton.dataset.reviewDrawer = '';
+    drawerButton.setAttribute('aria-controls', panel.id);
     bind(editButton, '直接编辑 (E)', 'Edit text (E)', 'title');
     bind(noteButton, '添加批注 (A)', 'Add note (A)', 'title');
     for (const [toggle, key, label] of [[editButton, 'E', ['编辑', 'Edit']], [noteButton, 'A', ['批注', 'Annotate']]]) {
@@ -580,18 +610,16 @@ window.PrototypeReview = (() => {
       hint.setAttribute('aria-hidden', 'true');
       toggle.append(el('span', label), ' ', hint);
     }
-    tools.append(editButton, noteButton, drawerButton);
+    tools.append(editButton, noteButton);
+    (moreTools || tools).append(drawerButton);
     document.addEventListener('prototype:languagechange', renderPanel);
     document.addEventListener('prototype:changelog', event => linkChanges(event.detail));
     document.addEventListener(activationEvent, event => {
       if (['edit', 'note', 'notes'].includes(event.detail)) return;
       setMode('');
-      if (panel.hidden) return;
-      panel.hidden = true;
-      renderPanel();
     });
 
-    const chrome = '[data-review-tools], [data-preferences], .icr-ui, .icr-pin';
+    const chrome = '[data-review-tools], [data-more-tools], [data-preferences], .icr-ui, .icr-pin';
     function pick(node) {
       if (!mode || node.closest(chrome) || !screenOf(node)) return null;
       if (mode === 'note') return node.closest('[data-proto-el][data-selector]');
@@ -659,7 +687,6 @@ window.PrototypeReview = (() => {
         if (e.repeat) return;
         if (!panel.hidden) {
           toggleDrawer();
-          drawerButton.focus({ preventScroll: true });
         } else {
           const trigger = mode === 'edit' ? editButton : noteButton;
           setMode('');

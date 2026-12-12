@@ -1,0 +1,31 @@
+.ic-camera {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  overscroll-behavior: contain;
+  background: var(--ic-canvas, #f3f5f6);
+}
+.ic-pan {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+.ic-pan:active { cursor: grabbing; }
+.ic-pan[hidden] { display: none; }
+.ic-grid {
+  position: absolute;
+  inset: -36px;
+  pointer-events: none;
+  transform-origin: 36px 36px;
+  background: radial-gradient(circle, var(--ic-grid, #cbd1d7) .65px, transparent .85px) 0 0 / 12px 12px;
+}
+.ic-stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.ic-stage :is([data-screen-id], [data-style-overview]) { pointer-events: auto; }

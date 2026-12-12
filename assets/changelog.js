@@ -54,7 +54,8 @@ window.PrototypeChangelog = (() => {
   }
 
   function mount({ version, updatedAt, items, locate, onToggle }) {
-    const tools = document.querySelector('[data-review-tools]');
+    const more = document.querySelector('[data-review-more]');
+    const tools = more || document.querySelector('[data-review-tools]');
     if (!tools || typeof locate !== 'function') throw Error('Changelog requires data-review-tools and a locate callback.');
     const root = document.documentElement;
     const panel = element('aside', '', 'icc-panel');
@@ -81,7 +82,7 @@ window.PrototypeChangelog = (() => {
     toggle.setAttribute('aria-expanded', 'false');
     toggle.setAttribute('aria-keyshortcuts', 'C');
     toggle.setAttribute('aria-controls', panel.id);
-    tools.insertBefore(toggle, tools.querySelector('[data-review-drawer]'));
+    tools.insertBefore(toggle, more ? null : tools.querySelector('[data-review-drawer]'));
 
     const entries = items.map((item, index) => {
       const number = String(index + 1);
@@ -124,7 +125,7 @@ window.PrototypeChangelog = (() => {
 
     function close() {
       setActive(false);
-      toggle.focus({ preventScroll: true });
+      (more ? document.querySelector('.ic-more-trigger') : toggle)?.focus({ preventScroll: true });
     }
 
     function setActive(next) {
@@ -136,8 +137,10 @@ window.PrototypeChangelog = (() => {
       toggle.setAttribute('aria-expanded', String(active));
       panel.hidden = !active;
       onToggle?.(active);
-      if (active) refresh();
-      else filter('all');
+      if (active) {
+        refresh();
+        if (more) panel.querySelector('.icc-close').focus({ preventScroll: true });
+      } else filter('all');
     }
 
     async function select(entry, fromPin = false) {

@@ -69,8 +69,6 @@ window.PrototypePreferences = (() => {
     const trigger = document.createElement('button');
     trigger.type = 'button';
     trigger.className = 'ic-pref-trigger';
-    trigger.setAttribute('aria-expanded', 'false');
-    trigger.setAttribute('aria-controls', 'ic-pref-panel');
     trigger.innerHTML = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
       stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
       <path d="M9.6 3.5 10 2h4l.4 1.5a2.7 2.7 0 0 0 3.3 1.9l1.5-.4 2 3.5-1.1 1.1a3.4 3.4 0 0 0 0 4.8l1.1 1.1-2 3.5-1.5-.4a2.7 2.7 0 0 0-3.3 1.9L14 22h-4l-.4-1.5a2.7 2.7 0 0 0-3.3-1.9l-1.5.4-2-3.5 1.1-1.1a3.4 3.4 0 0 0 0-4.8L2.8 8.5l2-3.5 1.5.4a2.7 2.7 0 0 0 3.3-1.9Z"/>
@@ -116,23 +114,63 @@ window.PrototypePreferences = (() => {
     }
     container.append(trigger, panel);
 
-    function toggle(open) {
-      panel.hidden = !open;
-      trigger.setAttribute('aria-expanded', String(open));
-      if (open) panel.querySelector('input:checked').focus({ preventScroll: true });
+    // Keep secondary tools outside the scrolling strip. Older toolbars have no slot.
+    const more = container.querySelector('[data-more-tools]');
+    let current;
+    function dismissPanel(restoreFocus = false) {
+      if (!current) return;
+      const { button, content } = current;
+      current = null;
+      content.hidden = true;
+      button.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) button.focus({ preventScroll: true });
     }
-    trigger.addEventListener('click', () => toggle(panel.hidden));
+    function wire(button, content, initial) {
+      button.setAttribute('aria-expanded', 'false');
+      button.setAttribute('aria-controls', content.id);
+      button.addEventListener('click', () => {
+        const open = content.hidden;
+        dismissPanel();
+        if (!open) return;
+        current = { button, content };
+        content.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
+        content.querySelector(initial)?.focus({ preventScroll: true });
+      });
+    }
+    wire(trigger, panel, 'input:checked');
+    if (more) {
+      more.id ||= 'ic-more-panel';
+      more.hidden = true;
+      more.setAttribute('role', 'group');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ic-more-trigger';
+      button.innerHTML = `<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <circle cx="4" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="16" cy="10" r="1.6"/>
+      </svg>`;
+      bind(button, '更多工具', 'More tools', 'aria-label');
+      bind(button, '更多工具', 'More tools', 'title');
+      bind(more, '更多工具', 'More tools', 'aria-label');
+      more.before(button);
+      wire(button, more, '[data-review-more] button');
+      more.addEventListener('click', event => {
+        if (event.target.closest('button')) dismissPanel(more.contains(document.activeElement));
+      });
+      document.addEventListener('prototype:review-activate', () => {
+        if (current?.content === more) dismissPanel(more.contains(document.activeElement));
+      });
+    }
     const dismiss = event => {
-      if (!panel.hidden && !container.contains(event.target)) toggle(false);
+      if (current && !container.contains(event.target)) dismissPanel();
     };
     document.addEventListener('pointerdown', dismiss, true);
     document.addEventListener('focusin', dismiss, true);
     window.addEventListener('keydown', event => {
-      if (panel.hidden || event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
+      if (!current || event.key !== 'Escape' || event.isComposing || event.keyCode === 229) return;
       event.preventDefault();
       event.stopPropagation();
-      toggle(false);
-      trigger.focus({ preventScroll: true });
+      dismissPanel(true);
     }, true);
   }
 

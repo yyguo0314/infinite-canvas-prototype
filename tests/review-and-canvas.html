@@ -1,0 +1,132 @@
+<!doctype html>
+<!-- Open directly in a browser. The title reports the first failed assertion. -->
+<html lang="en" data-prototype-id="review-and-canvas-test">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Running</title>
+<script src="../assets/preferences.js"></script>
+<link rel="stylesheet" href="../assets/preferences.css">
+<link rel="stylesheet" href="../assets/camera.css">
+<link rel="stylesheet" href="../assets/review.css">
+<link rel="stylesheet" href="../assets/specs.css">
+<link rel="stylesheet" href="../assets/changelog.css">
+<link rel="stylesheet" href="../assets/flows.css">
+<style>
+  body { margin: 0; }
+  #viewport { height: 400px; }
+  #stage { width: 780px; height: 180px; display: flex; gap: 90px; }
+  [data-screen-id] { width: 200px; background: white; }
+  [data-scroll-key] { height: 120px; overflow: auto; }
+  [data-view="play"] [data-scroll-key] { height: 170px; }
+  [data-view="play"] :is(svg, [data-screen-id]:not(:first-of-type)) { display: none; }
+</style>
+<header class="ic-pref-bar">
+  <div>
+    <button data-view-button="canvas">Canvas</button>
+    <button data-view-button="play">Play</button>
+    <div data-review-tools></div>
+  </div>
+  <div data-preferences>
+    <div data-more-tools hidden><div data-review-more></div></div>
+  </div>
+</header>
+<main id="viewport">
+  <div id="pan" aria-hidden="true"></div>
+  <div id="stage">
+    <svg></svg>
+    <section data-screen-id="a">
+      <button data-proto-el="save" data-selector="a > save">Save</button>
+      <div data-scroll-key><input aria-label="Draft"><p style="height:220px">Content</p></div>
+    </section>
+    <section data-screen-id="b">Middle</section>
+    <section data-screen-id="c"><button data-proto-el="back">Back</button></section>
+  </div>
+</main>
+<output>Running</output>
+<script src="../assets/camera.js"></script>
+<script src="../assets/review.js"></script>
+<script src="../assets/specs.js"></script>
+<script src="../assets/changelog.js"></script>
+<script src="../assets/flows.js"></script>
+<script>
+const $ = selector => document.querySelector(selector);
+const check = (pass, message) => { if (!pass) throw Error(message); };
+const tick = () => new Promise(resolve => requestAnimationFrame(resolve));
+const report = text => { document.title = $('output').textContent = text; };
+
+async function run() {
+  const stage = $('#stage'), viewport = $('#viewport'), surface = $('#pan');
+  const camera = PrototypeCamera.mount({ viewport, stage, surface });
+  const locate = () => {};
+  PrototypePreferences.mount();
+  const review = PrototypeReview.mount({ locate });
+  PrototypeSpecs.mount({ locate, groups: [{ screen: 'a', title: 'A', rules: [
+    { target: 'save', title: 'Save', description: 'Save a place', boundary: 'Once' }
+  ] }] });
+  PrototypeChangelog.mount({ locate, version: 'v2', items: [
+    { screen: 'a', target: 'save', kind: 'changed', title: 'Save', summary: 'New label' }
+  ] });
+  const a = { screen: 'a', target: 'save' }, c = { screen: 'c', target: 'back' };
+  const flows = PrototypeFlows.mount({ stage, svg: $('#stage svg'), locate, flows: [
+    { id: 'out', label: 'Save', from: a, to: c }, { id: 'back', label: 'Back', from: c, to: a }
+  ] });
+  function switchView(view) {
+    camera.setView(view, () => {
+      viewport.dataset.view = view;
+      camera.moveTo({ x: 10, y: 70, scale: 1 });
+    });
+    flows.setView(view);
+    review.refresh();
+  }
+  for (const button of document.querySelectorAll('[data-view-button]')) {
+    button.onclick = () => switchView(button.dataset.viewButton);
+  }
+
+  switchView('play');
+  // Simulate an incoming note without persisting anything in the browser.
+  const note = { ...a, kind: 'create', id: 'test', time: 1, text: 'Move', selector: 'a > save', x: .5, y: .5 };
+  window.dispatchEvent(new StorageEvent('storage', {
+    key: 'prototype-review/v1/review-and-canvas-test/test', newValue: JSON.stringify(note)
+  }));
+  check(!$('.icr-pin') && $('[data-more-tools]').hidden, 'Preview is obstructed');
+  $('.ic-more-trigger').click();
+  $('[data-review-drawer]').click();
+  check($('.icr-pin') && !$('.icr-note').open && $('[data-more-tools]').hidden, 'Notes entry');
+  $('.icr-note > summary').click();
+  check($('.icr-note').open && !$('.icr-more').open, 'Note disclosure');
+  for (const [key, pin] of [['s', 'ics'], ['c', 'icc'], ['a', 'icr']]) {
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    check($('.' + pin + '-pin') && stage.querySelectorAll('.icr-pin,.ics-pin,.icc-pin').length === 1, key);
+  }
+  $('[aria-keyshortcuts="A"]').click();
+  check(!$('.icr-pin'), 'Lingering badge');
+
+  const scroller = $('[data-scroll-key]'), input = $('section input');
+  input.value = 'draft';
+  switchView('canvas');
+  scroller.scrollTop = 130;
+  const offset = scroller.scrollTop;
+  switchView('play');
+  check(scroller.scrollTop < offset, 'Fixture must clamp the scroll position');
+  switchView('canvas');
+  check(scroller.scrollTop === offset && input.value === 'draft', 'View state');
+  flows.refresh();
+  const paths = [...document.querySelectorAll('.icf-flow-line')];
+  const centers = paths.map(path => path.getPointAtLength(path.getTotalLength() / 2).y);
+  check(centers.some(y => y < 0) && centers.some(y => y > 180), 'Reciprocal paths cross the middle screen');
+  const wheel = () => new WheelEvent('wheel', { deltaY: -12, bubbles: true, cancelable: true });
+  check(scroller.dispatchEvent(wheel()), 'Screen scroll intercepted');
+  camera.moveTo({ x: 0, y: 0, scale: .2 });
+  camera.zoomTo(.15);
+  check(camera.scale === .2, 'Fit minimum');
+  for (let i = 0; i < 8; i++) surface.dispatchEvent(wheel());
+  await tick();
+  check(Math.abs(camera.scale - .2 * Math.exp(8 * 12 * .0017)) < 1e-6, 'Lost wheel input');
+  camera.zoomTo(1.5);
+  switchView('play');
+  await tick();
+  check(camera.scale === 1 && stage.dispatchEvent(wheel()), 'Pending camera input in Play');
+}
+run().then(() => report('PASS'), error => { report('FAIL · ' + error.message); throw error; });
+</script>
+</html>

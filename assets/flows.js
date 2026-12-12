@@ -46,29 +46,38 @@ window.PrototypeFlows = (() => {
     return { left, top, right, bottom, width: right - left, height: bottom - top };
   }
 
-  function resolve(stage, endpoint) {
+  function resolve(stage, endpoint, screens) {
+    if (screens) {
+      const card = screens.get(String(endpoint.screen));
+      return card ? resolveTarget(card.screen, card.screenRect, endpoint.target) : null;
+    }
     const selector = '[data-screen-id="' + CSS.escape(endpoint.screen) + '"]';
     for (const screen of stage.querySelectorAll(selector)) {
       const screenRect = visibleRect(screen);
-      if (!screenRect) continue;
-      if (endpoint.target) {
-        const node = screen.querySelector('[data-proto-el="' + CSS.escape(endpoint.target) + '"]');
-        const rect = node && clippedRect(node, screen, screenRect);
-        if (rect) return { node, rect, screenRect };
-      }
-      return { node: screen, rect: screenRect, screenRect };
+      if (screenRect) return resolveTarget(screen, screenRect, endpoint.target);
     }
     return null;
   }
 
-  function measureRoute(from, to, matrix) {
-    const space = rect => {
-      const a = new DOMPoint(rect.left, rect.top).matrixTransform(matrix);
-      const b = new DOMPoint(rect.right, rect.bottom).matrixTransform(matrix);
-      return { left: a.x, right: b.x, top: a.y, bottom: b.y, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    };
-    const a = space(from.rect), b = space(to.rect);
-    const cardA = space(from.screenRect), cardB = space(to.screenRect);
+  function resolveTarget(screen, screenRect, target) {
+    if (target) {
+      const node = screen.querySelector('[data-proto-el="' + CSS.escape(target) + '"]');
+      const rect = node && clippedRect(node, screen, screenRect);
+      if (rect) return { node, rect, screenRect };
+    }
+    return { node: screen, rect: screenRect, screenRect };
+  }
+
+  function space(rect, matrix) {
+    const a = new DOMPoint(rect.left, rect.top).matrixTransform(matrix);
+    const b = new DOMPoint(rect.right, rect.bottom).matrixTransform(matrix);
+    // Ignore subpixel noise from inverting a fractional camera scale.
+    const snap = value => Math.round(value * 100) / 100;
+    const left = snap(a.x), right = snap(b.x), top = snap(a.y), bottom = snap(b.y);
+    return { left, right, top, bottom, x: (left + right) / 2, y: (top + bottom) / 2 };
+  }
+
+  function measureRoute({ point: a, card: cardA }, { point: b, card: cardB }) {
     const gapX = Math.max(cardB.left - cardA.right, cardA.left - cardB.right);
     const gapY = Math.max(cardB.top - cardA.bottom, cardA.top - cardB.bottom);
     const apart = Math.max(gapX, gapY) >= 1;
@@ -89,37 +98,72 @@ window.PrototypeFlows = (() => {
   function alignTracks(tracks) {
     const first = tracks[0];
     const cross = first.horizontal ? 1 : 0;
+    const middle = track => (track.exit[cross] + track.entry[cross]) / 2;
     if (tracks.length === 1) {
       const { exit, entry, fromRange, toRange } = first;
-      const middle = (exit[cross] + entry[cross]) / 2;
-      // Keep lone connectors close to the source and target heights within a short bend.
-      exit[cross] = clampPort(clampPort(exit[cross], [middle - 24, middle + 24], 0), fromRange);
-      entry[cross] = clampPort(clampPort(entry[cross], [middle - 24, middle + 24], 0), toRange);
+      const bend = Math.min(48, Math.abs(exit[1 - cross] - entry[1 - cross]) / 3);
+      const range = [middle(first) - bend, middle(first) + bend];
+      exit[cross] = clampPort(clampPort(exit[cross], range, 0), fromRange);
+      entry[cross] = clampPort(clampPort(entry[cross], range, 0), toRange);
       return;
     }
 
-    // Give all routes the same lane order at both card edges, including reverse flows.
-    tracks.sort((a, b) => Number(b.forward) - Number(a.forward));
+    // Prefer each connection's own controls. Use the same order at both edges to avoid crossings.
+    tracks.sort((a, b) => middle(a) - middle(b) || Number(b.forward) - Number(a.forward));
     const earlier = first.forward ? first.fromRange : first.toRange;
     const later = first.forward ? first.toRange : first.fromRange;
     const overlap = [Math.max(earlier[0], later[0]), Math.min(earlier[1], later[1])];
-    const middle = tracks.reduce((sum, track) => sum + track.exit[cross] + track.entry[cross], 0) / (2 * tracks.length);
     const lastLane = tracks.length - 1;
     const preferredStep = first.horizontal ? 32 : Math.max(...tracks.map(track => track.labelWidth)) + 8;
     const common = overlap[1] - overlap[0] >= lastLane * preferredStep + 20;
-    const trackStart = range => {
+    const positions = range => {
       const inset = Math.min(10, (range[1] - range[0]) / 2);
       const step = Math.min(preferredStep, (range[1] - range[0] - inset * 2) / lastLane);
-      const half = step * lastLane / 2;
-      return [clampPort(middle, range, inset + half) - half, step];
+      // Split collisions equally instead of shifting an entire bundle toward one end.
+      const low = tracks.map(middle), high = [...low];
+      for (let i = 1; i <= lastLane; i++) low[i] = Math.max(low[i], low[i - 1] + step);
+      for (let i = lastLane - 1; i >= 0; i--) high[i] = Math.min(high[i], high[i + 1] - step);
+      return low.map((value, i) => clampPort((value + high[i]) / 2,
+        [range[0] + i * step, range[1] - (lastLane - i) * step], inset));
     };
-    const [earlyStart, earlyStep] = trackStart(common ? overlap : earlier);
-    const [lateStart, lateStep] = trackStart(common ? overlap : later);
+    const early = positions(common ? overlap : earlier);
+    const late = common ? early : positions(later);
     tracks.forEach((track, lane) => {
-      const early = earlyStart + lane * earlyStep, late = lateStart + lane * lateStep;
-      track.exit[cross] = track.forward ? early : late;
-      track.entry[cross] = track.forward ? late : early;
+      track.exit[cross] = (track.forward ? early : late)[lane];
+      track.entry[cross] = (track.forward ? late : early)[lane];
     });
+  }
+
+  function bypass({ horizontal, exit, entry, fromRange, toRange, labelWidth }, cards, index, count) {
+    const axis = horizontal ? 0 : 1, cross = 1 - axis;
+    const start = Math.min(exit[axis], entry[axis]), end = Math.max(exit[axis], entry[axis]);
+    const margin = horizontal ? 11 : labelWidth / 2;
+    const min = Math.min(exit[cross], entry[cross]) - margin;
+    const max = Math.max(exit[cross], entry[cross]) + margin;
+    let lower = Infinity, upper = -Infinity;
+    for (const card of cards) {
+      const left = horizontal ? card.left : card.top, right = horizontal ? card.right : card.bottom;
+      if (right <= start + .5 || left >= end - .5) continue;
+      const low = horizontal ? card.top : card.left, high = horizontal ? card.bottom : card.right;
+      if (low >= max || high <= min) continue;
+      lower = Math.min(lower, low);
+      upper = Math.max(upper, high);
+    }
+    if (lower === Infinity) return;
+
+    // Round the nearer corners of a skipped screen, keeping return trips on separate sides.
+    lower = Math.min(lower, fromRange[0], toRange[0]);
+    upper = Math.max(upper, fromRange[1], toRange[1]);
+    const side = count === 1 ? Number(exit[cross] + entry[cross] >= lower + upper) : Number(index >= count / 2);
+    const depth = side ? count - 1 - index : index;
+    const offset = margin + 12 + depth * (2 * margin + 8);
+    const lane = side ? upper + offset : lower - offset;
+    const point = (u, v) => horizontal ? [u, v] : [v, u];
+    const a = exit[axis], b = entry[axis], corner = Math.sign(b - a) * (18 + depth * 10);
+    const path = 'M ' + point(a - corner, fromRange[side]) +
+      ' Q ' + point(a - corner, lane) + ' ' + point(a, lane) +
+      ' L ' + point(b, lane) + ' Q ' + point(b + corner, lane) + ' ' + point(b + corner, toRange[side]);
+    return { path, center: point((a + b) / 2, lane) };
   }
 
   function route({ horizontal, apart, exit, entry }) {
@@ -136,6 +180,34 @@ window.PrototypeFlows = (() => {
     }
     const center = exit.map((value, i) => (value + 3 * controlA[i] + 3 * controlB[i] + entry[i]) / 8);
     return { path: 'M ' + exit + ' C ' + controlA + ' ' + controlB + ' ' + entry, center };
+  }
+
+  function fitLabel(entry, geometry) {
+    const { horizontal, apart, labelWidth, detour } = geometry;
+    const axis = horizontal ? 0 : 1;
+    const gap = Math.abs(geometry.exit[axis] - geometry.entry[axis]);
+    let width = labelWidth;
+    if (apart && !detour) {
+      if (horizontal) width = Math.min(labelWidth, Math.floor(gap) - 12);
+      else if (gap < 26) width = 0;
+    }
+    if (entry.width === width) return;
+    entry.width = width;
+    const { rect, text, label, labelText } = entry;
+    // Preserve the full authored label on hover and in the button's accessible name.
+    const hidden = width < 28 && width < labelWidth;
+    label.style.display = hidden ? 'none' : '';
+    if (hidden) return;
+    if (width < labelWidth) {
+      const title = label.querySelector('title') || label.appendChild(svgElement('title'));
+      title.textContent = labelText;
+      text.textContent = Array.from(labelText).slice(0, Math.floor((width - 27) / 11)).join('') + '…';
+    } else {
+      label.querySelector('title')?.remove();
+      text.textContent = labelText;
+    }
+    rect.setAttribute('width', width);
+    rect.setAttribute('x', -width / 2);
   }
 
   function mount({ stage, svg, flows, locate, filterContainer }) {
@@ -161,6 +233,7 @@ window.PrototypeFlows = (() => {
 
     let focused = [], clearTimer, revision = 0, frame = 0, filter = null, onCanvas = true;
     const pendingScreens = new Set();
+    let cards = [];
     const groups = new Set();
     const entries = flows.map(flow => {
       const groupName = typeof flow.group === 'string' ? flow.group.trim() : '';
@@ -178,7 +251,7 @@ window.PrototypeFlows = (() => {
       group.append(line, hit);
       svg.append(group);
       const pair = JSON.stringify([flow.from.screen, flow.to.screen].sort());
-      const entry = { flow, groupName, group, line, hit, label, text, rect, pair };
+      const entry = { flow, groupName, group, line, hit, label, text, labelText, rect, pair };
       for (const control of [group, label]) {
         control.addEventListener('pointerdown', event => event.stopPropagation());
         control.addEventListener('mousedown', event => event.stopPropagation());
@@ -222,9 +295,8 @@ window.PrototypeFlows = (() => {
       const wasOnCanvas = onCanvas;
       onCanvas = view === 'canvas';
       if (onCanvas && !wasOnCanvas) scheduleRefresh();
-      if (!bar) return;
-      bar.hidden = !onCanvas;
-      if (bar.hidden) highlight(null);
+      if (bar) bar.hidden = !onCanvas;
+      if (!onCanvas && wasOnCanvas) highlight(null);
     }
 
     function setFilter(value) {
@@ -249,10 +321,29 @@ window.PrototypeFlows = (() => {
       if (!onCanvas || !routes.length) return;
       const matrix = svg.getScreenCTM()?.inverse();
       if (!matrix || !Number.isFinite(matrix.a)) return;
+      // Full layout reads each screen once. Inner scrolling only moves its controls.
+      const screens = routes === entries ? new Map() : null;
+      if (screens) {
+        cards = [];
+        for (const screen of stage.querySelectorAll('[data-screen-id]')) {
+          const screenRect = visibleRect(screen);
+          if (!screenRect || screens.has(screen.dataset.screenId)) continue;
+          const bounds = space(screenRect, matrix);
+          screens.set(screen.dataset.screenId, { screen, screenRect, bounds });
+          cards.push(bounds);
+        }
+      }
       const endpoints = new Map();
       function current(endpoint) {
         const key = JSON.stringify([endpoint.screen, endpoint.target]);
-        if (!endpoints.has(key)) endpoints.set(key, resolve(stage, endpoint));
+        if (!endpoints.has(key)) {
+          const target = resolve(stage, endpoint, screens);
+          if (target) {
+            target.card = screens?.get(String(endpoint.screen)).bounds ?? space(target.screenRect, matrix);
+            target.point = target.rect === target.screenRect ? target.card : space(target.rect, matrix);
+          }
+          endpoints.set(key, target);
+        }
         return endpoints.get(key);
       }
 
@@ -260,35 +351,34 @@ window.PrototypeFlows = (() => {
       const measurements = routes.map(entry => {
         const from = current(entry.flow.from), to = current(entry.flow.to);
         if (!from || !to || from.node === to.node) return null;
-        const geometry = measureRoute(from, to, matrix);
+        const geometry = measureRoute(from, to);
+        if (!entry.labelWidth) {
+          const width = entry.text.getComputedTextLength();
+          if (width) entry.labelWidth = width + 16;
+        }
+        geometry.labelWidth = entry.labelWidth || 16 + Array.from(entry.labelText).length * 11;
         if (geometry.apart) {
-          geometry.labelWidth = 16 + Array.from(entry.text.textContent).length * 11;
           if (!screenPairs.has(entry.pair)) screenPairs.set(entry.pair, []);
           screenPairs.get(entry.pair).push(geometry);
         }
         return geometry;
       });
-      screenPairs.forEach(alignTracks);
-      routes.forEach(({ group, line, hit, label }, index) => {
+      screenPairs.forEach(tracks => {
+        alignTracks(tracks);
+        tracks.forEach((track, i) => { track.detour = bypass(track, cards, i, tracks.length); });
+      });
+      routes.forEach((entry, index) => {
+        const { group, line, hit, label } = entry;
         const geometry = measurements[index];
         group.toggleAttribute('data-flow-hidden', !geometry);
         label.toggleAttribute('data-flow-hidden', !geometry);
         if (!geometry) return;
-        const { path, center } = route(geometry);
+        const { path, center } = geometry.detour || route(geometry);
+        fitLabel(entry, geometry);
         const transform = 'translate(' + center + ')';
         if (line.getAttribute('d') !== path) line.setAttribute('d', path);
         if (hit.getAttribute('d') !== path) hit.setAttribute('d', path);
         if (label.getAttribute('transform') !== transform) label.setAttribute('transform', transform);
-      });
-      const widths = routes.map((entry, index) => {
-        if (!measurements[index] || entry.rect.hasAttribute('width')) return 0;
-        return entry.text.getComputedTextLength() + 16;
-      });
-      routes.forEach(({ rect }, index) => {
-        if (widths[index]) {
-          rect.setAttribute('width', widths[index]);
-          rect.setAttribute('x', -widths[index] / 2);
-        }
       });
     }
 
