@@ -132,7 +132,15 @@ sh scripts/package-skill.sh
 sh scripts/package-skill.sh --check
 ```
 
-The [release workflow](.github/workflows/release.yml) validates changes on `main` and manual runs. Pushing a new matching tag such as `v0.1.0` publishes `infinite-canvas-prototype.zip` from the tagged commit. Use an annotated tag for release notes. The website and CLI use this same asset.
+Compare the target commit with the previous stable release. Summarize the user-facing changes in one Markdown file with two headings, `## 简体中文` followed by `## English`. Cover the same changes in both sections and use `###` for subheadings. The [website](https://yyguo0314.github.io/infinite-canvas-prototype-site/#changelog) shows the section matching its current language.
+
+Save the notes as `release-notes.md`. At the release commit, create an annotated tag with `VERSION` set to `metadata.version` (without the `v`). Use `--cleanup=verbatim` to preserve Markdown headings that Git would otherwise strip as comments.
+
+```sh
+git tag -a "v${VERSION:?}" --cleanup=verbatim -F release-notes.md
+```
+
+The [release workflow](.github/workflows/release.yml) runs checks on `main` and on manual runs. Pushing the new tag publishes its notes and the tagged commit’s `infinite-canvas-prototype.zip` for the website and CLI. To add a translation to an existing release, edit its GitHub Release description directly.
 
 ## Repository Structure
 

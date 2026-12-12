@@ -132,7 +132,15 @@ sh scripts/package-skill.sh
 sh scripts/package-skill.sh --check
 ```
 
-[发版工作流](.github/workflows/release.yml) 在 `main` 分支变更或手动运行时执行校验。推送与版本号匹配的新标签（如 `v0.1.0`）后，工作流从该标签对应的提交打包，发布 `infinite-canvas-prototype.zip`。建议用附注标签填写发布说明。官网和命令行共用这个附件。
+对比上一个正式版和待发布提交，将用户可感知的变化整理到同一份 Markdown 文件中。依次使用 `## 简体中文` 和 `## English` 两个标题，两段说明覆盖相同的变更，段内小标题从 `###` 开始。[官网更新日志](https://yyguo0314.github.io/infinite-canvas-prototype-site/#changelog) 只展示当前语言对应的内容。
+
+将说明保存为 `release-notes.md`。在待发布提交上，将 `VERSION` 设为 `metadata.version` 的值（不带 `v`），再创建附注标签。加上 `--cleanup=verbatim` 可防止 Git 把 Markdown 标题当作注释删除。
+
+```sh
+git tag -a "v${VERSION:?}" --cleanup=verbatim -F release-notes.md
+```
+
+[发版工作流](.github/workflows/release.yml) 在 `main` 分支变更或手动运行时执行校验。推送新标签后，工作流使用标签附注作为发布说明，将对应提交打包为 `infinite-canvas-prototype.zip`，供官网和命令行共用。给已有版本补译时，直接编辑该版本的 GitHub Release 正文即可。
 
 ## 目录结构
 
