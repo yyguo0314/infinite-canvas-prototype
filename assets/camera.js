@@ -8,7 +8,7 @@ window.PrototypeCamera = (() => {
     surface.classList.add('ic-pan');
     stage.classList.add('ic-stage');
 
-    let x = 0, y = 0, scale = 1, minimum = .35;
+    let x = 0, y = 0, scale = 1, minimum = .35, fitMinimum = .35;
     let play = false, frame = 0, idle, drag, box, transition;
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
     function paint() {
@@ -60,11 +60,19 @@ window.PrototypeCamera = (() => {
       interrupt();
     }
 
+    // The host knows the bounds, padding and space reserved for its tools.
+    // Keep this separate from the temporary scale of a page or connector.
+    function setFitScale(value) {
+      if (!Number.isFinite(value) || value <= 0) return;
+      fitMinimum = Math.min(.35, value);
+      minimum = Math.min(fitMinimum, scale);
+    }
+
     function moveTo(pose, smooth = false) {
       cancelInput();
       const from = stage.style.transform;
       ({ x, y, scale } = pose);
-      minimum = Math.min(.35, scale);
+      minimum = Math.min(fitMinimum, scale);
       paint();
       if (!smooth || play || reduceMotion.matches || from === stage.style.transform) return;
       const animation = transition = stage.animate(
@@ -149,7 +157,7 @@ window.PrototypeCamera = (() => {
       }
     }
     paint();
-    return { moveTo, zoomTo, setView, get scale() { return transition ? displayedPose().a : scale; } };
+    return { moveTo, zoomTo, setFitScale, setView, get scale() { return transition ? displayedPose().a : scale; } };
   }
   return { mount };
 })();

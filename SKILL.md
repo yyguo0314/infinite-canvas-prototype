@@ -17,7 +17,7 @@ Include the following layers in a single `.html` file. Inline styles, scripts, a
 
 1. **Infinite Canvas Viewport（无限画布层）**
    - Include the shared **Settings（设置）** button in both views. Reviewers can switch theme and language independently, with both initially following the system. Keep product screens and visual samples faithful to their original design.
-   - Dot-grid background (`radial-gradient`), smooth mouse-drag panning on empty space, cursor-centered wheel zooming (normally `35%`–`150%`), and bottom-left zoom controls (`-` / `%` / `+` / `适配全览 Fit`). Follow the [camera and scrolling rules](#canvas-camera-and-scrolling).
+   - Dot-grid background (`radial-gradient`), smooth mouse-drag panning on empty space, cursor-centered wheel zooming (from the smaller of Fit and `35%` up to `150%`), and bottom-left zoom controls (`-` / `%` / `+` / `适配全览 Fit`). Follow the [camera and scrolling rules](#canvas-camera-and-scrolling).
    - Lay out all core screens side-by-side (`x` spaced ~100px apart) on a transformable `#canvas-stage`.
    - Place a compact, collapsible **视觉概览** card to the left of the screens. Include it in Fit and hide it in Play.
    - Group related screens in labeled canvas sections. A collapsed **目录** opens the page list in either view and uses the host camera or Play screen switcher to navigate.
@@ -28,7 +28,8 @@ Include the following layers in a single `.html` file. Inline styles, scripts, a
    - Forms, tabs, filters, checkboxes, creation drawers, and cross-screen selections MUST actually mutate `state` and re-render in sync across screens.
    - Open new prototypes in **预览 (Play)** on the starting screen, ready for interaction. Keep **画布 (Canvas)**, **预览**, **编辑** and **批注** on the top bar. Put secondary tools in **更多工具 (More tools)** beside Settings. Start with all menus, drawers and inspection modes closed.
    - Keep the page and scenario pickers together in Play. Offer **预览尺寸 (Viewport size)** in More tools. Preserve the current page, scroll positions, dialog, form drafts and shared product state on view and size changes.
-   - In Play, the fallthrough path of a click on static content briefly outlines visible, wired controls in the current screen or open dialog. Inline [preview-hints.css](assets/preview-hints.css) and [preview-hints.js](assets/preview-hints.js), then call `PrototypePreviewHints.show(surface, selector)` with a selector for the prototype's working controls. Let real actions and review modes handle their own clicks.
+   - In Play, clicking static content or the surrounding preview margin briefly outlines visible, enabled controls in the current screen or topmost dialog. Inline [preview-hints.css](assets/preview-hints.css) and [preview-hints.js](assets/preview-hints.js). Call `PrototypePreviewHints.show(surface, selector)` on click fallthrough, including inside embedded screens. Call `PrototypePreviewHints.clear()` on actions, scrolling, screen changes and review activation. Leave product and review actions intact.
+   - If Play offers **原尺寸 (Full view)**, keep a visible **返回预览 (Back to preview)** button outside the scaled screen. Support Escape with focus inside the product, giving open product dialogs first priority. Restore the selected preview size and keyboard focus on return.
    - Offer **流程导览** in Play for a short review path with steps that prepare the real screens and scenarios. Start with the guide closed so the prototype is immediately interactive.
 
 3. **Scenario State Switcher（多场景状态切换）**
@@ -133,9 +134,10 @@ function switchView(view) {
 ```
 
 - Call `switchView('play')` once after mounting. Keep one DOM tree for both views. Use CSS to show only the selected frame in Play. Mark nested scrolling regions with `data-scroll-key`. The camera remembers offsets on these elements and the screen nodes during synchronous layout. Keep form values in shared state on input. A view toggle must not call product navigation, reset data, replace screen HTML or dismiss a dialog.
-- For Fit, directory, Play and connector navigation compute offsets in viewport pixels. Return `camera.moveTo({ x, y, scale }, smooth)` from the host's fit function to await smooth navigation. Use `camera.zoomTo(camera.scale * 1.15)` or divide by 1.15 for the zoom buttons. A fit below 35% becomes the new manual minimum. The optional `onGesture(pose)` callback can update host camera state once per frame. Keep product rendering and flow measurement out of this callback.
+- Measure the full canvas once during Canvas layout, including sections, visual overview, padding and space reserved for tools. Call `camera.setFitScale(overviewPose.scale)` before the first manual zoom and whenever these bounds or the available area change. Use that same pose for Fit. Page and connector navigation must preserve the overview minimum. Keep layout reads out of wheel and drag handlers.
+- For Fit, directory, Play and connector navigation compute offsets in viewport pixels. Return `camera.moveTo({ x, y, scale }, smooth)` from the host's fit function to await smooth navigation. Use `camera.zoomTo(camera.scale * 1.15)` or divide by 1.15 for the zoom buttons. The optional `onGesture(pose)` callback can update host camera state once per frame. Keep product rendering and flow measurement out of this callback.
 - Drag or wheel on empty space to pan or zoom. Inside screens preserve native scrolling and reserve Ctrl/Meta + wheel for pointer-centered zoom. Play leaves scrolling to the product. Keep interactive frame controls outside the screen reachable with `pointer-events: auto`.
-- Verify on a populated canvas. Try sustained zoom in both directions, Fit then minus, reversing midway through a transition, rapid pan, and scrolling screens in both views. Check cursor anchoring, frame intervals, connector alignment, final text clarity and that a pending frame cannot move the next view.
+- Verify on a populated canvas. For a large layout, check that minus and wheel reach the Fit scale before the first Fit, after page navigation and after resizing. Try sustained zoom in both directions, Fit then minus, reversing midway through a transition, rapid pan, and scrolling screens in both views. Check cursor anchoring, frame intervals, connector alignment, final text clarity and that a pending frame cannot move the next view.
 
 ### Theme and Language（主题和语言）
 

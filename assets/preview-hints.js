@@ -3,7 +3,7 @@ window.PrototypePreviewHints = (() => {
   let highlighted = [];
   let timeout;
 
-  function isVisible(control, bounds) {
+  function isVisible(control, bounds, clips) {
     if (control.closest('[hidden], [inert], [aria-hidden="true"], [aria-disabled="true"]') ||
         control.matches(':disabled') || !control.getClientRects().length ||
         getComputedStyle(control).visibility !== 'visible') return false;
@@ -13,17 +13,26 @@ window.PrototypePreviewHints = (() => {
     let right = Math.min(bounds.right, box.right, innerWidth);
     let bottom = Math.min(bounds.bottom, box.bottom, innerHeight);
     for (let node = control.parentElement; node && right > left && bottom > top; node = node.parentElement) {
-      const { overflowX, overflowY } = getComputedStyle(node);
-      if (overflowX === 'visible' && overflowY === 'visible') continue;
-      const clip = node.getBoundingClientRect();
-      if (overflowX !== 'visible') {
-        left = Math.max(left, clip.left);
-        right = Math.min(right, clip.right);
+      // A fixed viewport may be the only body child. Its zero-height body
+      // propagates overflow to the viewport, already intersected above.
+      if (node === document.documentElement) break;
+      let clip = clips.get(node);
+      if (clip === undefined) {
+        const { overflowX, overflowY, position } = getComputedStyle(node);
+        const x = overflowX !== 'visible', y = overflowY !== 'visible';
+        clip = { x, y, fixed: position === 'fixed', rect: x || y ? node.getBoundingClientRect() : null };
+        clips.set(node, clip);
       }
-      if (overflowY !== 'visible') {
-        top = Math.max(top, clip.top);
-        bottom = Math.min(bottom, clip.bottom);
+      const { rect } = clip;
+      if (clip.x) {
+        left = Math.max(left, rect.left);
+        right = Math.min(right, rect.right);
       }
+      if (clip.y) {
+        top = Math.max(top, rect.top);
+        bottom = Math.min(bottom, rect.bottom);
+      }
+      if (clip.fixed) break;
     }
     return right - left >= 4 && bottom - top >= 4;
   }
@@ -38,7 +47,8 @@ window.PrototypePreviewHints = (() => {
     // Extend the current hint on repeated clicks without flashing the content.
     clearTimeout(timeout);
     const bounds = scope.getBoundingClientRect();
-    const visible = [...scope.querySelectorAll(selector)].filter(control => isVisible(control, bounds));
+    const clips = new Map();
+    const visible = [...scope.querySelectorAll(selector)].filter(control => isVisible(control, bounds, clips));
     for (const control of highlighted) {
       if (!visible.includes(control)) control.removeAttribute('data-icp-hint');
     }
