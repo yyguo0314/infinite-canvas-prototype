@@ -88,8 +88,9 @@ Use [inline-assets.mjs](scripts/inline-assets.mjs) when generating or upgrading 
 
 ```sh
 node scripts/inline-assets.mjs prototype.html
-node scripts/inline-assets.mjs prototype.html --out review.html
 node scripts/inline-assets.mjs --check prototype.html
+node scripts/inline-assets.mjs prototype.html --out review.html
+node scripts/inline-assets.mjs --check review.html
 ```
 
 - The first run expands placeholders and adds matching `@end-inline:assets/…` comments. A bare opening marker may precede only another opening marker, the enclosing closing tag, or end of file, allowing blank lines. To wrap existing code, add **both** markers around each asset first.
@@ -144,6 +145,7 @@ Inline [review.css](assets/review.css) in a `<style>` and [review.js](assets/rev
 - Give `<html>` a stable `data-prototype-id` unique to this prototype and add an empty `<div data-review-tools></div>` in the top toolbar outside screen content. Place `data-screen-id` on each card that contains the targets and pins. Use the same screen ID for the same screen in both views.
 - Call `const review = PrototypeReview.mount({ locate })` once after the toolbar and initial screens exist. Implement `locate(screenId, targetId)` with the prototype's existing navigation and pan/zoom functions. Return after the selected screen has rendered and is ready to locate. The component pulses the pin or target after navigation.
 - Call `review.refresh()` after screen HTML, scenario or view changes. Keep product controls and canvas gestures separate from review controls. Viewport handlers that start gestures in capture must ignore `[data-icr-mode="edit"] [data-screen-id]`, `[data-icr-mode="note"] [data-screen-id]`, and `.icr-pin`.
+- Review tracks scrolling and resizing itself, hiding pins when their targets leave the visible area. Outside IME composition, Escape cancels a draft first. With no draft, it closes the records drawer or exits Edit or Annotate and returns focus to the corresponding toolbar button.
 - If the preview host overlays a fixed bottom toolbar, set `--review-panel-bottom` to clear it so the export footer remains visible.
 - The journal uses browser-local storage. For iterations that need the same history, keep the prototype ID, storage origin, and stable target IDs. For files opened directly, keep the same browser profile and file path. The history tab can copy the record when storage is unavailable.
 - Verify using the generated HTML. Create a note from a real button, revise and resolve it, then reload and check both versions in history. With a long list, verify the footer stays at the bottom while records scroll. Open the export preview and compare its text to the copy action. Edit a button label and switch scenarios or modes. Verify the text survives and the button performs its normal action after leaving review mode.

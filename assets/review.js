@@ -21,10 +21,11 @@ window.PrototypeReview = (() => {
     if (!project || !tools) throw new Error('Review requires data-prototype-id and data-review-tools');
     const prefix = 'prototype-review/v1/' + encodeURIComponent(project) + '/';
     const events = new Map();
+    const pins = [];
     const labels = { create: '新增', revise: '修改描述', resolve: '解决', reopen: '重开', remove: '删除', edit: '直接编辑' };
     let notes, edits, timeline;
     let mode = '', view = 'notes', active = null, hovered = null, frame = 0;
-    let storageIssue = '', noticeTimer;
+    let storageIssue = '', noticeTimer, composingTarget, pinFrame;
 
     function surface(tag, cls) {
       const node = el(tag, undefined, 'icr-ui ' + cls);
@@ -125,6 +126,48 @@ window.PrototypeReview = (() => {
       return document.querySelectorAll(screenSelector + ' [' + attribute + '="' + CSS.escape(value) + '"]');
     }
 
+    function clampPin(value, start, end, size) {
+      const inset = Math.min(size, end - start) / 2;
+      return Math.max(start + inset, Math.min(end - inset, value));
+    }
+
+    function positionPin({ screen, target, note, pin }) {
+      if (!target.isConnected || target.closest('[hidden], [inert], [aria-hidden="true"]') ||
+          getComputedStyle(target).visibility !== 'visible' || target.checkVisibility?.({ checkOpacity: true }) === false) return pin.remove();
+      const bounds = screen.getBoundingClientRect(), rect = target.getBoundingClientRect();
+      let { left, right, top, bottom } = bounds;
+      for (let parent = target.parentElement; parent && parent !== screen; parent = parent.parentElement) {
+        const { overflowX, overflowY } = getComputedStyle(parent);
+        if (overflowX === 'visible' && overflowY === 'visible') continue;
+        const clip = parent.getBoundingClientRect();
+        if (overflowX !== 'visible') {
+          left = Math.max(left, clip.left);
+          right = Math.min(right, clip.right);
+        }
+        if (overflowY !== 'visible') {
+          top = Math.max(top, clip.top);
+          bottom = Math.min(bottom, clip.bottom);
+        }
+      }
+      if (Math.min(right, rect.right) <= Math.max(left, rect.left) ||
+          Math.min(bottom, rect.bottom) <= Math.max(top, rect.top)) return pin.remove();
+      // Keep the entire pin inside the scrollport, even when only part of the target is visible.
+      if (!pin.isConnected) screen.append(pin);
+      const scaleX = bounds.width / screen.offsetWidth, scaleY = bounds.height / screen.offsetHeight;
+      const x = clampPin(rect.left + rect.width * note.x, left, right, pin.offsetWidth * scaleX);
+      const y = clampPin(rect.top + rect.height * note.y, top, bottom, pin.offsetHeight * scaleY);
+      pin.style.left = (x - bounds.left) / scaleX - screen.clientLeft + screen.scrollLeft + 'px';
+      pin.style.top = (y - bounds.top) / scaleY - screen.clientTop + screen.scrollTop + 'px';
+    }
+
+    function schedulePins() {
+      if (!pins.length || pinFrame) return;
+      pinFrame = requestAnimationFrame(() => {
+        pinFrame = 0;
+        pins.forEach(positionPin);
+      });
+    }
+
     function renderScreens() {
       document.querySelectorAll('[data-screen-id] [data-editable]').forEach(node => {
         if (node === active?.node) return;
@@ -135,13 +178,11 @@ window.PrototypeReview = (() => {
           node.textContent = patch.after;
         }
       });
-      document.querySelectorAll('.icr-pin').forEach(pin => pin.remove());
+      for (const { pin } of pins) pin.remove();
+      pins.length = 0;
       for (const note of notes.values()) {
         if (note.status !== 'open') continue;
         for (const target of targets(note.screen, 'data-proto-el', note.target)) {
-          const screen = screenOf(target);
-          const bounds = screen.getBoundingClientRect(), rect = target.getBoundingClientRect();
-          if (!bounds.width || !bounds.height || !rect.width || !rect.height) continue;
           const pin = button(String(note.number), e => {
             e.stopPropagation();
             compose(target, note);
@@ -151,12 +192,10 @@ window.PrototypeReview = (() => {
           pin.className = 'icr-pin';
           pin.setAttribute('aria-label', '编辑批注 ' + note.number);
           pin.dataset.note = note.id;
-          // Convert viewport pixels back into the card's (possibly scaled) padding box.
-          pin.style.left = (rect.left + rect.width * note.x - bounds.left) * screen.offsetWidth / bounds.width - screen.clientLeft + screen.scrollLeft + 'px';
-          pin.style.top = (rect.top + rect.height * note.y - bounds.top) * screen.offsetHeight / bounds.height - screen.clientTop + screen.scrollTop + 'px';
-          screen.append(pin);
+          pins.push({ screen: screenOf(target), target, note, pin });
         }
       }
+      pins.forEach(positionPin);
     }
 
     function historyLine(event) {
@@ -445,8 +484,10 @@ window.PrototypeReview = (() => {
       }, true);
     }
 
+    document.addEventListener('compositionstart', e => { composingTarget = e.target; }, true);
+    document.addEventListener('compositionend', () => { composingTarget = null; }, true);
     document.addEventListener('keydown', e => {
-      if (e.isComposing || e.keyCode === 229) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.target === composingTarget) return;
       if (active) {
         if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey || e.target === active.node))) {
           e.preventDefault();
@@ -455,6 +496,20 @@ window.PrototypeReview = (() => {
         } else if (e.target === active.node) {
           // Keep typing, cursor navigation and native undo inside the edited label.
           e.stopImmediatePropagation();
+        }
+        return;
+      }
+      if (e.key === 'Escape' && (!panel.hidden || mode)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.repeat) return;
+        if (!panel.hidden) {
+          toggleDrawer();
+          drawerButton.focus({ preventScroll: true });
+        } else {
+          const trigger = mode === 'edit' ? editButton : noteButton;
+          setMode('');
+          trigger.focus({ preventScroll: true });
         }
         return;
       }
@@ -480,7 +535,8 @@ window.PrototypeReview = (() => {
         refresh();
       }
     });
-    window.addEventListener('resize', renderScreens);
+    document.addEventListener('scroll', schedulePins, { capture: true, passive: true });
+    window.addEventListener('resize', schedulePins);
     window.addEventListener('pagehide', () => finish(true));
     refresh();
     return { refresh };

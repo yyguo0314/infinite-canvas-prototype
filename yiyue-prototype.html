@@ -342,6 +342,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
   .canvas-shell .cs-toolbar .cs-brand { display: none; }
   .canvas-shell .cs-toolbar button { padding-inline: 5px; }
   .canvas-shell .cs-toolbar .cs-segment { padding: 2px; gap: 1px; }
+  .canvas-shell[data-view="play"] { display: flex; flex-direction: column; max-height: 100dvh; }
+  .canvas-shell[data-view="play"] :is(.cs-toolbar, .cs-screen-picker) { flex: none; }
   .canvas-shell[data-view="play"] .cs-viewport { height: min(810px, calc(202vw + 14px)); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1609,10 +1611,11 @@ window.PrototypeReview = (() => {
     if (!project || !tools) throw new Error('Review requires data-prototype-id and data-review-tools');
     const prefix = 'prototype-review/v1/' + encodeURIComponent(project) + '/';
     const events = new Map();
+    const pins = [];
     const labels = { create: '新增', revise: '修改描述', resolve: '解决', reopen: '重开', remove: '删除', edit: '直接编辑' };
     let notes, edits, timeline;
     let mode = '', view = 'notes', active = null, hovered = null, frame = 0;
-    let storageIssue = '', noticeTimer;
+    let storageIssue = '', noticeTimer, composingTarget, pinFrame;
 
     function surface(tag, cls) {
       const node = el(tag, undefined, 'icr-ui ' + cls);
@@ -1713,6 +1716,48 @@ window.PrototypeReview = (() => {
       return document.querySelectorAll(screenSelector + ' [' + attribute + '="' + CSS.escape(value) + '"]');
     }
 
+    function clampPin(value, start, end, size) {
+      const inset = Math.min(size, end - start) / 2;
+      return Math.max(start + inset, Math.min(end - inset, value));
+    }
+
+    function positionPin({ screen, target, note, pin }) {
+      if (!target.isConnected || target.closest('[hidden], [inert], [aria-hidden="true"]') ||
+          getComputedStyle(target).visibility !== 'visible' || target.checkVisibility?.({ checkOpacity: true }) === false) return pin.remove();
+      const bounds = screen.getBoundingClientRect(), rect = target.getBoundingClientRect();
+      let { left, right, top, bottom } = bounds;
+      for (let parent = target.parentElement; parent && parent !== screen; parent = parent.parentElement) {
+        const { overflowX, overflowY } = getComputedStyle(parent);
+        if (overflowX === 'visible' && overflowY === 'visible') continue;
+        const clip = parent.getBoundingClientRect();
+        if (overflowX !== 'visible') {
+          left = Math.max(left, clip.left);
+          right = Math.min(right, clip.right);
+        }
+        if (overflowY !== 'visible') {
+          top = Math.max(top, clip.top);
+          bottom = Math.min(bottom, clip.bottom);
+        }
+      }
+      if (Math.min(right, rect.right) <= Math.max(left, rect.left) ||
+          Math.min(bottom, rect.bottom) <= Math.max(top, rect.top)) return pin.remove();
+      // Keep the entire pin inside the scrollport, even when only part of the target is visible.
+      if (!pin.isConnected) screen.append(pin);
+      const scaleX = bounds.width / screen.offsetWidth, scaleY = bounds.height / screen.offsetHeight;
+      const x = clampPin(rect.left + rect.width * note.x, left, right, pin.offsetWidth * scaleX);
+      const y = clampPin(rect.top + rect.height * note.y, top, bottom, pin.offsetHeight * scaleY);
+      pin.style.left = (x - bounds.left) / scaleX - screen.clientLeft + screen.scrollLeft + 'px';
+      pin.style.top = (y - bounds.top) / scaleY - screen.clientTop + screen.scrollTop + 'px';
+    }
+
+    function schedulePins() {
+      if (!pins.length || pinFrame) return;
+      pinFrame = requestAnimationFrame(() => {
+        pinFrame = 0;
+        pins.forEach(positionPin);
+      });
+    }
+
     function renderScreens() {
       document.querySelectorAll('[data-screen-id] [data-editable]').forEach(node => {
         if (node === active?.node) return;
@@ -1723,13 +1768,11 @@ window.PrototypeReview = (() => {
           node.textContent = patch.after;
         }
       });
-      document.querySelectorAll('.icr-pin').forEach(pin => pin.remove());
+      for (const { pin } of pins) pin.remove();
+      pins.length = 0;
       for (const note of notes.values()) {
         if (note.status !== 'open') continue;
         for (const target of targets(note.screen, 'data-proto-el', note.target)) {
-          const screen = screenOf(target);
-          const bounds = screen.getBoundingClientRect(), rect = target.getBoundingClientRect();
-          if (!bounds.width || !bounds.height || !rect.width || !rect.height) continue;
           const pin = button(String(note.number), e => {
             e.stopPropagation();
             compose(target, note);
@@ -1739,12 +1782,10 @@ window.PrototypeReview = (() => {
           pin.className = 'icr-pin';
           pin.setAttribute('aria-label', '编辑批注 ' + note.number);
           pin.dataset.note = note.id;
-          // Convert viewport pixels back into the card's (possibly scaled) padding box.
-          pin.style.left = (rect.left + rect.width * note.x - bounds.left) * screen.offsetWidth / bounds.width - screen.clientLeft + screen.scrollLeft + 'px';
-          pin.style.top = (rect.top + rect.height * note.y - bounds.top) * screen.offsetHeight / bounds.height - screen.clientTop + screen.scrollTop + 'px';
-          screen.append(pin);
+          pins.push({ screen: screenOf(target), target, note, pin });
         }
       }
+      pins.forEach(positionPin);
     }
 
     function historyLine(event) {
@@ -2033,8 +2074,10 @@ window.PrototypeReview = (() => {
       }, true);
     }
 
+    document.addEventListener('compositionstart', e => { composingTarget = e.target; }, true);
+    document.addEventListener('compositionend', () => { composingTarget = null; }, true);
     document.addEventListener('keydown', e => {
-      if (e.isComposing || e.keyCode === 229) return;
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.target === composingTarget) return;
       if (active) {
         if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey || e.target === active.node))) {
           e.preventDefault();
@@ -2043,6 +2086,20 @@ window.PrototypeReview = (() => {
         } else if (e.target === active.node) {
           // Keep typing, cursor navigation and native undo inside the edited label.
           e.stopImmediatePropagation();
+        }
+        return;
+      }
+      if (e.key === 'Escape' && (!panel.hidden || mode)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (e.repeat) return;
+        if (!panel.hidden) {
+          toggleDrawer();
+          drawerButton.focus({ preventScroll: true });
+        } else {
+          const trigger = mode === 'edit' ? editButton : noteButton;
+          setMode('');
+          trigger.focus({ preventScroll: true });
         }
         return;
       }
@@ -2068,7 +2125,8 @@ window.PrototypeReview = (() => {
         refresh();
       }
     });
-    window.addEventListener('resize', renderScreens);
+    document.addEventListener('scroll', schedulePins, { capture: true, passive: true });
+    window.addEventListener('resize', schedulePins);
     window.addEventListener('pagehide', () => finish(true));
     refresh();
     return { refresh };
@@ -8978,9 +9036,10 @@ function feature(story) {
   </article>`;
 }
 function blank(screen, symbol, title, text, buttonLabel, buttonAction, value = '') {
+  const titleKey = screen === 'profile' ? 'tab-' + state.profileTab + ' .blank-title' : '.blank-title';
   return `<section class="blank" ${target(screen, 'empty-state')}>
     <span class="blank-illustration">${icon(symbol)}</span>
-    <h2 ${editable(screen, '.blank-title')}>${title}</h2><p>${text}</p>
+    <h2 ${editable(screen, titleKey)}>${title}</h2><p>${text}</p>
     <button type="button" class="primary" ${action(buttonAction, value)} ${target(screen, 'empty-action')}><span ${editable(screen, '.empty-action-label')}>${buttonLabel}</span></button>
   </section>`;
 }
@@ -9002,11 +9061,11 @@ function feed() {
   const [first, ...others] = articles;
   let content = blank(screen, 'book', '还没有推荐', '载入一组文章，从感兴趣的话题开始。', '载入推荐', 'seed');
   const secondary = others.length > 0 ? `<div class="section-top list-heading"><h2 ${editable(screen, '.more-title')}>更多推荐</h2></div>${others.map(s => row(screen, s)).join('')}` : '';
-  if (first) content = `<div class="section-top"><h2 ${target(screen, 'section-heading')} ${editable(screen, '.section-title')}>${state.channel === '推荐' ? '今日精选' : state.channel + '精选'}</h2><time datetime="2026-12-11">12月11日 · 周五</time></div>${feature(first)}${secondary}`;
+  if (first) content = `<div class="section-top"><h2 ${target(screen, 'section-heading')} ${editable(screen, 'channel-' + state.channel + ' .section-title')}>${state.channel === '推荐' ? '今日精选' : state.channel + '精选'}</h2><time datetime="2026-12-11">12月11日 · 周五</time></div>${feature(first)}${secondary}`;
   if (loading) content = `<div aria-label="正在加载推荐"><div class="skeleton line" style="width:70px"></div><div class="feature"><div class="skeleton image"></div><div class="skeleton line" style="width:63%"></div><div class="skeleton line" style="width:86%"></div><div class="skeleton line" style="width:35%"></div></div>${skeletonRows(3)}</div>`;
   if (failed) content = errorState(screen, '暂时无法加载推荐', '请检查网络连接，再重新加载今日推荐。');
   return `<div class="reader-app">${status()}
-    <header class="app-bar"><div class="wordmark"><span class="brand-mark">${icon('book')}</span><h1 ${target(screen, 'app-title')} ${editable(screen, 'h1')}>意阅 123</h1></div>
+    <header class="app-bar"><div class="wordmark"><span class="brand-mark">${icon('book')}</span><h1 ${target(screen, 'app-title')} ${editable(screen, '.wordmark h1')}>意阅</h1></div>
       <button type="button" class="icon-action" aria-label="搜索文章" ${target(screen, 'search')} ${action('search')} ${failed ? 'disabled' : ''}>${icon('search')}</button>
     </header>
     <div class="channel-bar" role="group" aria-label="内容频道">${channels.map((name, index) => `
@@ -9263,9 +9322,9 @@ const release = {
     { screen: 'profile', target: 'tab-following', kind: 'added', title: '我的关注',
       summary: '在文章中关注来源后，「我的关注」立即更新。取消关注也会同步到文章详情。',
       reason: '读者可以集中管理来源，无需找回原文。' },
-    { screen: 'feed', target: 'app-title', kind: 'changed', title: '首页标题同步',
-      summary: '编辑首页标题后，切换场景、进入预览或刷新原型都保留新文案。',
-      reason: '避免切换视图时丢失刚确认的文案。' },
+    { screen: 'feed', target: 'section-heading', kind: 'changed', title: '按频道编辑精选标题',
+      summary: '推荐、城市等频道各自保留编辑后的精选标题。',
+      reason: '切换频道时可以逐一核对文案，避免相互覆盖。' },
     { screen: 'feed', target: 'error-retry', kind: 'added', title: '网络异常后重试',
       summary: '切到错误态，首页和「我的」都可重新加载，恢复推荐、收藏和关注。',
       reason: '网络恢复后可继续阅读，不必重新进入应用。' },
@@ -9449,10 +9508,6 @@ document.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || !state.sheet || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
   state.sheet = null;
   render();
-});
-
-document.addEventListener('scrollend', event => {
-  if (event.target instanceof Element && event.target.matches('.app-scroll, .sheet-body')) review.refresh();
 });
 </script>
 </body>
