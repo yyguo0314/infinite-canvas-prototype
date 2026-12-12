@@ -9,6 +9,8 @@
   color: var(--flow-line, #697081);
 }
 .icf-flow-layer [data-flow-hidden] { display: none; }
+.icf-flow-layer .is-dimmed { opacity: .15; }
+.icf-flow-layer .is-dimmed, .icf-flow-layer .is-dimmed * { pointer-events: none; }
 .icf-flow-line, .icf-flow-hit { fill: none; }
 .icf-flow-line {
   stroke: currentColor;
@@ -43,3 +45,35 @@
   outline: 2px solid var(--flow-accent, #4f46e5);
   outline-offset: 2px;
 }
+.icf-filter {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  white-space: nowrap;
+  border: 1px solid var(--flow-label-border, #d9dce4);
+  border-radius: 9px;
+  background: var(--flow-label-bg, #fff);
+  color: var(--flow-label-text, #343b4c);
+  font: 600 12px/1.3 system-ui, sans-serif;
+}
+.icf-filter[hidden] { display: none; }
+.icf-filter button {
+  flex: none;
+  padding: 6px 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.icf-filter button:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+.icf-filter button[aria-pressed="true"] {
+  background: var(--flow-accent, #4f46e5);
+  color: var(--flow-filter-ink, #fff);
+}
+.icf-filter button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }

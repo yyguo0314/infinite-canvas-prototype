@@ -59,9 +59,10 @@ window.PrototypeSpecs = (() => {
     const paths = flows.flatMap(flow => {
       const from = pageTitles.get(flow.from?.screen);
       const to = pageTitles.get(flow.to?.screen);
+      const group = prose(flow.group);
       const trigger = prose(flow.label);
       if (!from || !to) return [];
-      return [`- ${from}${trigger ? ` —(${trigger})→ ` : ' → '}${to}`];
+      return [`- ${group ? `**${group}** · ` : ''}${from}${trigger ? ` —(${trigger})→ ` : ' → '}${to}`];
     });
 
     const states = scenarios.flatMap(scenario => {

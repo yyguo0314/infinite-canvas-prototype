@@ -138,7 +138,7 @@ window.PrototypeFlows = (() => {
     return { path: 'M ' + exit + ' C ' + controlA + ' ' + controlB + ' ' + entry, center };
   }
 
-  function mount({ stage, svg, flows, locate }) {
+  function mount({ stage, svg, flows, locate, filterContainer }) {
     if (!stage?.contains(svg) || typeof locate !== 'function') {
       throw new Error('Flows require an SVG inside the canvas stage and a locate callback.');
     }
@@ -155,8 +155,11 @@ window.PrototypeFlows = (() => {
     svg.setAttribute('aria-label', '流程连线');
     svg.replaceChildren(defs);
 
-    let focused = [], clearTimer, revision = 0, frame = 0;
+    let focused = [], clearTimer, revision = 0, frame = 0, filter = null;
+    const groups = new Set();
     const entries = flows.map(flow => {
+      const groupName = typeof flow.group === 'string' ? flow.group.trim() : '';
+      if (groupName) groups.add(groupName);
       const labelText = flow.label || flow.from.screen + ' → ' + flow.to.screen;
       const group = svgElement('g', { 'data-flow-id': flow.id, role: 'button', tabindex: '0', 'aria-label': '定位连线两端：' + labelText });
       const line = svgElement('path', { class: 'icf-flow-line', 'marker-end': 'url(#' + arrow + ')' });
@@ -169,7 +172,7 @@ window.PrototypeFlows = (() => {
       group.append(line, hit);
       svg.append(group);
       const pair = JSON.stringify([flow.from.screen, flow.to.screen].sort());
-      const entry = { flow, group, line, hit, label, text, rect, pair };
+      const entry = { flow, groupName, group, line, hit, label, text, rect, pair };
       for (const control of [group, label]) {
         control.addEventListener('pointerdown', event => event.stopPropagation());
         control.addEventListener('mousedown', event => event.stopPropagation());
@@ -189,6 +192,48 @@ window.PrototypeFlows = (() => {
     });
     // Label clicks take precedence over the wide hit areas of any crossing lines.
     svg.append(...entries.map(entry => entry.label));
+
+    const bar = groups.size >= 2 && filterContainer;
+    const buttons = new Map();
+    if (bar) {
+      bar.classList.add('icf-filter');
+      bar.setAttribute('role', 'group');
+      bar.setAttribute('aria-label', '流程筛选');
+      for (const name of [null, ...groups]) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = name ?? '全部';
+        button.setAttribute('aria-pressed', String(name === filter));
+        button.addEventListener('click', () => setFilter(name));
+        buttons.set(name, button);
+      }
+      bar.append(...buttons.values());
+      bar.hidden = false;
+    }
+
+    function setView(view) {
+      if (!bar) return;
+      bar.hidden = view !== 'canvas';
+      if (bar.hidden) highlight(null);
+    }
+
+    function setFilter(value) {
+      const name = typeof value === 'string' ? value.trim() : '';
+      const next = groups.has(name) ? name : null;
+      if (next === filter) return;
+      filter = next;
+      buttons.forEach((button, key) => button.setAttribute('aria-pressed', String(key === filter)));
+      // Keep every route in the layout, including reverse and ungrouped connections.
+      for (const { groupName, group, label } of entries) {
+        const dimmed = filter !== null && groupName !== filter;
+        group.classList.toggle('is-dimmed', dimmed);
+        label.classList.toggle('is-dimmed', dimmed);
+        group.setAttribute('tabindex', dimmed ? '-1' : '0');
+        group.setAttribute('aria-disabled', String(dimmed));
+        if (dimmed && group === document.activeElement) group.blur();
+        if (dimmed && group.classList.contains('is-active')) highlight(null);
+      }
+    }
 
     function refresh() {
       const matrix = svg.getScreenCTM()?.inverse();
@@ -235,21 +280,33 @@ window.PrototypeFlows = (() => {
       });
     }
 
+    function clearFocus() {
+      clearTimeout(clearTimer);
+      focused.forEach(node => node.removeAttribute('data-icf-highlight'));
+      focused = [];
+    }
+
     function highlight(id) {
       for (const { group, label, flow } of entries) {
-        const active = flow.id === id;
+        const active = flow.id === id && !group.classList.contains('is-dimmed');
+        if (!active && group.classList.contains('is-active')) {
+          // Invalidate a pending locate before it can outline an unrelated screen.
+          ++revision;
+          clearFocus();
+        }
         group.classList.toggle('is-active', active);
         label.classList.toggle('is-active', active);
       }
     }
 
     async function activate(entry) {
+      if (entry.group.classList.contains('is-dimmed')) return;
       const { flow } = entry;
       const from = resolve(stage, flow.from), to = resolve(stage, flow.to);
       const rect = stage.getBoundingClientRect();
       if (!from || !to || !rect.width || !rect.height) return;
-      const serial = ++revision;
       highlight(flow.id);
+      const serial = ++revision;
       const box = boundsOf(from.rect, to.rect);
       const scaleX = stage.offsetWidth / rect.width, scaleY = stage.offsetHeight / rect.height;
       // Locate in the original stage CSS space, before its pan/zoom transform.
@@ -265,11 +322,10 @@ window.PrototypeFlows = (() => {
         await locate({ from: from.node, to: to.node, bounds });
       } finally {
         if (serial === revision) {
-          clearTimeout(clearTimer);
-          focused.forEach(node => node.removeAttribute('data-icf-highlight'));
+          clearFocus();
           focused = [resolve(stage, flow.from)?.node, resolve(stage, flow.to)?.node].filter(Boolean);
           focused.forEach(node => node.setAttribute('data-icf-highlight', ''));
-          clearTimer = setTimeout(() => focused.forEach(node => node.removeAttribute('data-icf-highlight')), 1400);
+          clearTimer = setTimeout(clearFocus, 1400);
           refresh();
         }
       }
@@ -285,7 +341,7 @@ window.PrototypeFlows = (() => {
     stage.addEventListener('scroll', scheduleRefresh, { capture: true, passive: true });
     new ResizeObserver(scheduleRefresh).observe(stage);
     refresh();
-    return { refresh, highlight };
+    return { refresh, highlight, setView, setFilter, getFilter: () => filter };
   }
 
   return { mount };

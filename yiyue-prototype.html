@@ -173,6 +173,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
   --cs-ink: #e5ebe0;
   --flow-line: #9da998;
   --flow-accent: #b3d4a1;
+  --flow-filter-ink: #182117;
   --preview-hint-accent: #b3d4a1;
   --flow-label-bg: var(--cs-paper);
   --flow-label-border: #475244;
@@ -193,6 +194,12 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
   --walkthrough-border: #475244;
   --walkthrough-ink: var(--cs-ink);
   --walkthrough-muted: #b4bfb0;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  position: relative;
+  height: 100dvh;
+  padding-bottom: var(--review-panel-bottom, 0px);
+  background: var(--cs-canvas);
   min-width: 0;
   color: var(--cs-ink);
   font: 13px/1.4 Inter, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -259,7 +266,6 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
 .canvas-shell :is(.cs-screen-picker, .cs-slot)[hidden] { display: none; }
 .canvas-shell .cs-viewport {
   position: relative;
-  height: clamp(590px, calc(100dvh - 55px), 1000px);
   overflow: hidden;
   isolation: isolate;
   background-color: var(--cs-canvas);
@@ -325,30 +331,48 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
   overflow: hidden;
   border-radius: inherit;
 }
-.canvas-shell .cs-zoom {
+.canvas-shell .cs-canvas-tools {
   position: absolute;
   inset: auto auto 14px 14px;
+  display: flex;
+  flex-wrap: wrap-reverse;
+  gap: 8px;
+  max-width: calc(100% - 28px);
+}
+.canvas-shell .cs-zoom {
   padding: 4px;
   background: var(--cs-paper);
   border: 1px solid var(--cs-line);
   box-shadow: 0 4px 14px #0005;
 }
 .canvas-shell .cs-zoom > button[data-zoom="actual"] { min-width: 54px; }
-.canvas-shell[data-view="play"] {
-  display: grid;
-  grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
-  position: relative;
-  height: 100dvh;
-  padding-bottom: var(--review-panel-bottom, 0px);
-  background: var(--cs-canvas);
+.canvas-shell[data-view="canvas"] .icn-directory {
+  flex-direction: row;
+  bottom: auto;
+  width: max-content;
+  max-width: calc(100vw - 24px);
 }
+.canvas-shell[data-view="canvas"] .icn-panel { padding: 1px 4px; }
+.canvas-shell[data-view="canvas"] .icn-panel:not([hidden]),
+.canvas-shell[data-view="canvas"] .icn-panel section { display: flex; align-items: center; }
+.canvas-shell[data-view="canvas"] .icn-panel section + section {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid var(--canvas-nav-border);
+}
+.canvas-shell[data-view="canvas"] .icn-panel button { white-space: nowrap; padding-inline: 6px; }
+body:has(:is(.icr-panel, .ics-panel, .icc-panel):not([hidden])) .canvas-shell[data-view="canvas"] .cs-viewport {
+  margin-right: 370px;
+}
+.canvas-shell[data-view="play"] { grid-template-rows: auto auto minmax(0, 1fr); }
 .canvas-shell[data-view="play"] .icn-directory {
   position: absolute;
   grid-row: 2 / 4;
   top: 7px;
   bottom: 12px;
 }
-.canvas-shell[data-view="play"] .cs-viewport { height: auto; background-image: none; }
+.canvas-shell[data-view="play"] .cs-viewport { background-image: none; }
 .canvas-shell[data-view="play"] .cs-stage { width: var(--cs-play-width); height: var(--cs-play-height); }
 .canvas-shell[data-view="play"] .cs-slot[data-screen-slot] { left: 0; width: 100%; height: 100%; }
 .canvas-shell[data-view="play"] .cs-phone {
@@ -358,10 +382,15 @@ button:focus-visible, input:focus-visible { outline: 2px solid #a99eff; outline-
   outline: 1px solid #475244;
   outline-offset: -1px;
 }
-.canvas-shell[data-view="play"] :is(#flow-svg, .cs-screen-name, .cs-pan-surface, .cs-zoom, .cs-style-overview) { display: none; }
+.canvas-shell[data-view="play"] :is(#flow-svg, .cs-screen-name, .cs-pan-surface, .cs-canvas-tools, .cs-style-overview) { display: none; }
 body:has(.canvas-shell[data-view="play"]) :is(.ics-panel, .icc-panel, .icr-panel) { --review-panel-top: 120px; }
 
 @media (max-width: 670px) {
+  .canvas-shell .cs-canvas-tools button { padding-inline: 6px; }
+  body:has(.canvas-shell[data-view="canvas"]) .icr-panel { top: auto; height: min(300px, 42dvh); }
+  body:has(:is(.icr-panel, .ics-panel, .icc-panel):not([hidden])) .canvas-shell[data-view="canvas"] .cs-viewport {
+    margin: 0 0 calc(min(300px, 42dvh) + 12px);
+  }
   .canvas-shell .cs-toolbar { gap: 7px; padding: 8px; }
   .canvas-shell .cs-toolbar .cs-brand { display: none; }
   .canvas-shell .cs-toolbar button { padding-inline: 5px; }
@@ -398,6 +427,8 @@ body:has(.canvas-shell[data-view="play"]) :is(.ics-panel, .icc-panel, .icr-panel
   color: var(--flow-line, #697081);
 }
 .icf-flow-layer [data-flow-hidden] { display: none; }
+.icf-flow-layer .is-dimmed { opacity: .15; }
+.icf-flow-layer .is-dimmed, .icf-flow-layer .is-dimmed * { pointer-events: none; }
 .icf-flow-line, .icf-flow-hit { fill: none; }
 .icf-flow-line {
   stroke: currentColor;
@@ -432,6 +463,38 @@ body:has(.canvas-shell[data-view="play"]) :is(.ics-panel, .icc-panel, .icr-panel
   outline: 2px solid var(--flow-accent, #4f46e5);
   outline-offset: 2px;
 }
+.icf-filter {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  white-space: nowrap;
+  border: 1px solid var(--flow-label-border, #d9dce4);
+  border-radius: 9px;
+  background: var(--flow-label-bg, #fff);
+  color: var(--flow-label-text, #343b4c);
+  font: 600 12px/1.3 system-ui, sans-serif;
+}
+.icf-filter[hidden] { display: none; }
+.icf-filter button {
+  flex: none;
+  padding: 6px 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.icf-filter button:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+.icf-filter button[aria-pressed="true"] {
+  background: var(--flow-accent, #4f46e5);
+  color: var(--flow-filter-ink, #fff);
+}
+.icf-filter button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 /* @end-inline:assets/flows.css */
 
 /* @inline:assets/preview-hints.css */
@@ -1005,11 +1068,14 @@ body:has([data-review-drawer][aria-expanded="true"]) .icw-toggle { display: none
         <div class="cs-phone" data-screen-id="profile"><div class="phone-body"></div></div>
       </div>
     </div>
-    <div class="cs-zoom" role="group" aria-label="画布缩放">
-      <button type="button" data-zoom="out" aria-label="缩小">−</button>
-      <button type="button" data-zoom="actual" title="恢复至 100%">100%</button>
-      <button type="button" data-zoom="in" aria-label="放大">+</button>
-      <button type="button" data-zoom="fit">适配全览</button>
+    <div class="cs-canvas-tools">
+      <div class="cs-zoom" role="group" aria-label="画布缩放">
+        <button type="button" data-zoom="out" aria-label="缩小">−</button>
+        <button type="button" data-zoom="actual" title="恢复至 100%">100%</button>
+        <button type="button" data-zoom="in" aria-label="放大">+</button>
+        <button type="button" data-zoom="fit">适配全览</button>
+      </div>
+      <div data-flow-tools hidden></div>
     </div>
   </main>
   <div data-canvas-nav></div>
@@ -1041,6 +1107,8 @@ function createCanvas({ onScenario, onVisibility } = {}) {
   const viewButtons = Array.from(shell.querySelectorAll('[data-view-button]'));
   const scenarioButtons = Array.from(shell.querySelectorAll('[data-scenario-button]'));
   const screenButtons = Array.from(shell.querySelectorAll('[data-screen-picker]'));
+  const canvasTools = shell.querySelector('.cs-canvas-tools');
+  const directory = shell.querySelector('[data-canvas-nav]');
   const zoomLabel = shell.querySelector('[data-zoom="actual"]');
   const narrow = matchMedia('(max-width: 670px)');
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -1137,20 +1205,16 @@ function createCanvas({ onScenario, onVisibility } = {}) {
     const width = right - left;
     const height = bottom - top;
     const drawer = inspectionDrawer();
-    if (drawer) {
+    if (!play || drawer) {
       const { frame, scale } = frameFor(width, height, play ? 8 : 20, 1, drawer);
       if (!(scale > 0)) return;
       camera.scale = scale;
       camera.x = (frame.left + frame.right) / 2 - (left + width / 2) * scale;
       camera.y = (frame.top + frame.bottom) / 2 - (top + height / 2) * scale;
-    } else if (play) {
+    } else {
       camera.scale = Math.min(1, (w - 16) / width, (h - 16) / height);
       camera.x = (w - width * camera.scale) / 2;
       camera.y = (h - height * camera.scale) / 2;
-    } else {
-      camera.scale = Math.min(1, (w - Math.min(60, w * .12)) / width, (h - 68) / height);
-      camera.x = (w - width * camera.scale) / 2 - left * camera.scale;
-      camera.y = Math.max(16, (h - height * camera.scale - 34) / 2) - top * camera.scale;
     }
     draw();
   }
@@ -1163,9 +1227,9 @@ function createCanvas({ onScenario, onVisibility } = {}) {
     const visible = viewport.getBoundingClientRect();
     const area = {
       left: Math.max(0, -visible.left),
-      top: Math.max(0, -visible.top),
+      top: Math.max(0, (mode === 'canvas' ? directory.getBoundingClientRect().bottom : 0) - visible.top),
       right: Math.min(visible.width, document.documentElement.clientWidth - visible.left),
-      bottom: Math.min(visible.height, document.documentElement.clientHeight - visible.top)
+      bottom: Math.min(mode === 'canvas' ? canvasTools.offsetTop : visible.height, document.documentElement.clientHeight - visible.top)
     };
     const drawer = panel?.getBoundingClientRect();
     const sideAreas = [];
@@ -1303,7 +1367,7 @@ function createCanvas({ onScenario, onVisibility } = {}) {
     zoom(scale, viewport.clientWidth / 2, viewport.clientHeight / 2);
   });
   viewport.addEventListener('wheel', e => {
-    if (e.target.closest('[data-icc-active] [data-screen-id], .icc-pin')) return;
+    if (e.target.closest('.cs-canvas-tools, [data-icc-active] [data-screen-id], .icc-pin')) return;
     if (mode !== 'canvas' || (e.target.closest('[data-screen-id]') && !e.ctrlKey && !e.metaKey)) return;
     e.preventDefault();
     const bounds = viewport.getBoundingClientRect();
@@ -1491,7 +1555,7 @@ window.PrototypeFlows = (() => {
     return { path: 'M ' + exit + ' C ' + controlA + ' ' + controlB + ' ' + entry, center };
   }
 
-  function mount({ stage, svg, flows, locate }) {
+  function mount({ stage, svg, flows, locate, filterContainer }) {
     if (!stage?.contains(svg) || typeof locate !== 'function') {
       throw new Error('Flows require an SVG inside the canvas stage and a locate callback.');
     }
@@ -1508,8 +1572,11 @@ window.PrototypeFlows = (() => {
     svg.setAttribute('aria-label', '流程连线');
     svg.replaceChildren(defs);
 
-    let focused = [], clearTimer, revision = 0, frame = 0;
+    let focused = [], clearTimer, revision = 0, frame = 0, filter = null;
+    const groups = new Set();
     const entries = flows.map(flow => {
+      const groupName = typeof flow.group === 'string' ? flow.group.trim() : '';
+      if (groupName) groups.add(groupName);
       const labelText = flow.label || flow.from.screen + ' → ' + flow.to.screen;
       const group = svgElement('g', { 'data-flow-id': flow.id, role: 'button', tabindex: '0', 'aria-label': '定位连线两端：' + labelText });
       const line = svgElement('path', { class: 'icf-flow-line', 'marker-end': 'url(#' + arrow + ')' });
@@ -1522,7 +1589,7 @@ window.PrototypeFlows = (() => {
       group.append(line, hit);
       svg.append(group);
       const pair = JSON.stringify([flow.from.screen, flow.to.screen].sort());
-      const entry = { flow, group, line, hit, label, text, rect, pair };
+      const entry = { flow, groupName, group, line, hit, label, text, rect, pair };
       for (const control of [group, label]) {
         control.addEventListener('pointerdown', event => event.stopPropagation());
         control.addEventListener('mousedown', event => event.stopPropagation());
@@ -1542,6 +1609,48 @@ window.PrototypeFlows = (() => {
     });
     // Label clicks take precedence over the wide hit areas of any crossing lines.
     svg.append(...entries.map(entry => entry.label));
+
+    const bar = groups.size >= 2 && filterContainer;
+    const buttons = new Map();
+    if (bar) {
+      bar.classList.add('icf-filter');
+      bar.setAttribute('role', 'group');
+      bar.setAttribute('aria-label', '流程筛选');
+      for (const name of [null, ...groups]) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = name ?? '全部';
+        button.setAttribute('aria-pressed', String(name === filter));
+        button.addEventListener('click', () => setFilter(name));
+        buttons.set(name, button);
+      }
+      bar.append(...buttons.values());
+      bar.hidden = false;
+    }
+
+    function setView(view) {
+      if (!bar) return;
+      bar.hidden = view !== 'canvas';
+      if (bar.hidden) highlight(null);
+    }
+
+    function setFilter(value) {
+      const name = typeof value === 'string' ? value.trim() : '';
+      const next = groups.has(name) ? name : null;
+      if (next === filter) return;
+      filter = next;
+      buttons.forEach((button, key) => button.setAttribute('aria-pressed', String(key === filter)));
+      // Keep every route in the layout, including reverse and ungrouped connections.
+      for (const { groupName, group, label } of entries) {
+        const dimmed = filter !== null && groupName !== filter;
+        group.classList.toggle('is-dimmed', dimmed);
+        label.classList.toggle('is-dimmed', dimmed);
+        group.setAttribute('tabindex', dimmed ? '-1' : '0');
+        group.setAttribute('aria-disabled', String(dimmed));
+        if (dimmed && group === document.activeElement) group.blur();
+        if (dimmed && group.classList.contains('is-active')) highlight(null);
+      }
+    }
 
     function refresh() {
       const matrix = svg.getScreenCTM()?.inverse();
@@ -1588,21 +1697,33 @@ window.PrototypeFlows = (() => {
       });
     }
 
+    function clearFocus() {
+      clearTimeout(clearTimer);
+      focused.forEach(node => node.removeAttribute('data-icf-highlight'));
+      focused = [];
+    }
+
     function highlight(id) {
       for (const { group, label, flow } of entries) {
-        const active = flow.id === id;
+        const active = flow.id === id && !group.classList.contains('is-dimmed');
+        if (!active && group.classList.contains('is-active')) {
+          // Invalidate a pending locate before it can outline an unrelated screen.
+          ++revision;
+          clearFocus();
+        }
         group.classList.toggle('is-active', active);
         label.classList.toggle('is-active', active);
       }
     }
 
     async function activate(entry) {
+      if (entry.group.classList.contains('is-dimmed')) return;
       const { flow } = entry;
       const from = resolve(stage, flow.from), to = resolve(stage, flow.to);
       const rect = stage.getBoundingClientRect();
       if (!from || !to || !rect.width || !rect.height) return;
-      const serial = ++revision;
       highlight(flow.id);
+      const serial = ++revision;
       const box = boundsOf(from.rect, to.rect);
       const scaleX = stage.offsetWidth / rect.width, scaleY = stage.offsetHeight / rect.height;
       // Locate in the original stage CSS space, before its pan/zoom transform.
@@ -1618,11 +1739,10 @@ window.PrototypeFlows = (() => {
         await locate({ from: from.node, to: to.node, bounds });
       } finally {
         if (serial === revision) {
-          clearTimeout(clearTimer);
-          focused.forEach(node => node.removeAttribute('data-icf-highlight'));
+          clearFocus();
           focused = [resolve(stage, flow.from)?.node, resolve(stage, flow.to)?.node].filter(Boolean);
           focused.forEach(node => node.setAttribute('data-icf-highlight', ''));
-          clearTimer = setTimeout(() => focused.forEach(node => node.removeAttribute('data-icf-highlight')), 1400);
+          clearTimer = setTimeout(clearFocus, 1400);
           refresh();
         }
       }
@@ -1638,7 +1758,7 @@ window.PrototypeFlows = (() => {
     stage.addEventListener('scroll', scheduleRefresh, { capture: true, passive: true });
     new ResizeObserver(scheduleRefresh).observe(stage);
     refresh();
-    return { refresh, highlight };
+    return { refresh, highlight, setView, setFilter, getFilter: () => filter };
   }
 
   return { mount };
@@ -2348,9 +2468,10 @@ window.PrototypeSpecs = (() => {
     const paths = flows.flatMap(flow => {
       const from = pageTitles.get(flow.from?.screen);
       const to = pageTitles.get(flow.to?.screen);
+      const group = prose(flow.group);
       const trigger = prose(flow.label);
       if (!from || !to) return [];
-      return [`- ${from}${trigger ? ` —(${trigger})→ ` : ' → '}${to}`];
+      return [`- ${group ? `**${group}** · ` : ''}${from}${trigger ? ` —(${trigger})→ ` : ' → '}${to}`];
     });
 
     const states = scenarios.flatMap(scenario => {
@@ -9390,6 +9511,7 @@ const canvas = createCanvas({
   },
   onVisibility(view, screen) {
     canvasNav?.refresh(view, screen);
+    flowLayer?.setView(view);
     walkthrough?.setView(view);
   }
 });
@@ -9446,10 +9568,10 @@ const canvasGroups = [
   ] }
 ];
 const flows = [
-  { id: 'open-profile', label: '点击「我的」',
+  { id: 'open-profile', group: '前往我的', label: '点击「我的」',
     from: { screen: 'feed', target: 'nav-icon-profile' },
     to: { screen: 'profile', target: 'app-title' } },
-  { id: 'back-feed', label: '返回首页',
+  { id: 'back-feed', group: '返回推荐', label: '返回首页',
     from: { screen: 'profile', target: 'nav-icon-feed' },
     to: { screen: 'feed', target: 'app-title' } }
 ];
@@ -9552,6 +9674,7 @@ flowLayer = PrototypeFlows.mount({
   stage,
   svg: document.querySelector('#flow-svg'),
   flows,
+  filterContainer: document.querySelector('[data-flow-tools]'),
   locate: ({ bounds }) => canvas.fitToBounds(bounds)
 });
 walkthrough = PrototypeWalkthrough.mount({
@@ -9571,6 +9694,7 @@ walkthrough = PrototypeWalkthrough.mount({
   onLayout: canvas.layoutReview
 });
 canvasNav.refresh(canvas.view, canvas.screen);
+flowLayer.setView(canvas.view);
 walkthrough.setView(canvas.view);
 canvas.layoutReview();
 refreshFlowEndpoints();

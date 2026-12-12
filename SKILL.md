@@ -99,27 +99,39 @@ node scripts/inline-assets.mjs --check review.html
 
 ### Wire the Flow Component into the HTML（接入流程连线）
 
-Inline [flows.css](assets/flows.css) and [flows.js](assets/flows.js). Put an empty `<svg id="flow-svg"></svg>` directly inside the positioned, transformable `#canvas-stage`. Declare a flow with the real trigger and destination using the same `data-screen-id` and `data-proto-el` used for review.
+Inline [flows.css](assets/flows.css) and [flows.js](assets/flows.js). Put an empty `<svg id="flow-svg"></svg>` directly inside the positioned, transformable `#canvas-stage`. Declare each real trigger and destination using the same `data-screen-id` and `data-proto-el` used for review. For a **Flow Filter（流程筛选）**, place an empty `<div data-flow-tools hidden></div>` beside the zoom controls, outside the scaled stage and pan surface.
 
 ```js
 const flowLayer = PrototypeFlows.mount({
   stage: document.querySelector('#canvas-stage'),
   svg: document.querySelector('#flow-svg'),
+  filterContainer: document.querySelector('[data-flow-tools]'),
   flows: [{
     id: 'open-profile',
+    group: '前往我的',
     label: '点击「我的」',
     from: { screen: 'home', target: 'nav-profile' },
     to: { screen: 'profile', target: 'profile-heading' }
+  }, {
+    id: 'back-feed',
+    group: '返回推荐',
+    label: '返回首页',
+    from: { screen: 'profile', target: 'nav-home' },
+    to: { screen: 'home', target: 'feed-heading' }
   }],
   locate({ bounds }) {
-    fitCanvasToBounds(bounds); // Implement with the prototype's existing pan/zoom functions.
+    return fitCanvasToBounds(bounds); // Use the prototype's existing pan/zoom functions.
   }
 });
+flowLayer.setView(canvas.view);
 ```
 
+- Give related flows the same optional `group` string in product language. The bar requires `filterContainer` and at least two distinct nonempty names after trimming. It starts with **全部** and lists groups in first-seen order. The product summary includes every route and prefixes grouped routes with their business names.
+- Call `flowLayer.setView(view)` at startup and on view changes. Only `'canvas'` shows the bar. Play preserves the selection. Keep the bar clear of the directory, style overview, drawers and `--review-panel-bottom`. Allow horizontal scrolling for long lists and leave the global toolbar on one line.
+- A button click or `flowLayer.setFilter(name)` keeps matching lines and labels interactive and dims the rest, including ungrouped routes. Dimmed routes cannot receive clicks or keyboard activation. Keep all routes in track layout. `getFilter()` returns the selected name or `null` for **全部**. Use `setFilter(null)` to reset. An unknown name also resets the filter.
 - Use real target identifiers wherever possible. A screen boundary is the fallback when a visible screen lacks that target in the current scenario. Connections between hidden screens are omitted.
 - `bounds` encloses both endpoints in untransformed stage coordinates, with `left`, `top`, `right`, `bottom`, `width` and `height`. In `fitCanvasToBounds`, fit that rectangle inside the unobstructed canvas area with padding, accounting for an open review drawer, then aim the camera at its center. Return a promise if localization needs to wait for layout or camera animation. The component highlights both endpoints after the camera moves. Fit-to-bounds may temporarily zoom below the manual zoom range to show both endpoints.
-- Call `flowLayer.refresh()` after screens, scenarios, view modes or layout change. Call `flowLayer.highlight(flowId)` when a product control triggers that transition. If the host starts canvas gestures in capture, exclude targets inside `#flow-svg`.
+- Call `flowLayer.refresh()` after screens, scenarios, view modes or layout change. Call `flowLayer.highlight(flowId)` when a product control triggers that transition. A dimmed route stays dimmed and clears the previous highlight. Exclude `#flow-svg` and `[data-flow-tools]` from canvas gesture capture.
 - Verify reciprocal lines stay clear of screen content and each other. Move a trigger away from the card center, change zoom and switch scenarios. Activating the line still locates the exact trigger and destination.
 
 ### Wire the Style Overview into the HTML（接入视觉概览）

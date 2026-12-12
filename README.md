@@ -22,7 +22,7 @@
 
 ## Features
 
-- **Infinite Canvas** — Pan and zoom on a dot grid, browse grouped screens in the floating **Page Directory**, and collapse the **Style Overview** card. Click either direction of a flow to locate and highlight both endpoints.
+- **Infinite Canvas** — Pan and zoom on a dot grid, browse grouped screens in the floating **Page Directory**, and collapse the **Style Overview** card. Use the **Flow Filter** to focus on one business flow. Other connectors fade in place. Click a line or label to highlight both endpoints.
 - **Interactive Play Mode** — Screens share in-memory state. Use the **Viewport Switcher** to compare text wrapping and control spacing at different phone sizes or web breakpoints. The screen reflows at the selected size and scales to fit. Canvas screens and connectors stay in place. Click a static area to highlight available controls or start a guided **Walkthrough**.
 - **Scenario Switcher** — Switch between **Normal**, **Empty**, **Loading**, and retryable **Error** states, or add product-specific scenarios.
 - **Mutually exclusive review modes**
@@ -33,7 +33,9 @@
 
 ## Try the Demo
 
-Download [`yiyue-prototype.html`](yiyue-prototype.html) and open it directly in a modern browser. No dependencies are required. Explore the grouped canvas, page directory, bidirectional flows, and style overview.
+Download [`yiyue-prototype.html`](yiyue-prototype.html) and open it directly in a modern browser. No dependencies are required. In **Canvas**, explore the screen groups, page directory, and style overview.
+
+Choose **前往我的** (Go to Profile) or **返回推荐** (Back to Feed) beside the zoom controls. Click the matching line or label to locate both endpoints. Choose **全部** (All) to restore both directions.
 
 In **Play**, switch between **375 × 812**, **390 × 844** (default), and **430 × 932**. Open an article and compare its headline and action buttons across sizes. Try the five-step walkthrough, recover from the error state, and test the four review modes with `E`, `A`, `S`, and `C`.
 
