@@ -43,14 +43,14 @@ The current browser saves notes and edit history in local storage. The HTML file
 
 ## Installation
 
-Choose one installation method. Replace `<owner>` with the GitHub owner or `<repo-url>` with the repository's clone URL.
+[Download the latest ZIP](https://github.com/yyguo0314/infinite-canvas-prototype/releases/latest/download/infinite-canvas-prototype.zip)
 
 ### Option 1 · Skills CLI (Recommended)
 
 The CLI requires Node.js (22.20+ recommended). It installs into the current project by default. Add `-g` for a global installation.
 
 ```sh
-npx skills add <owner>/infinite-canvas-prototype
+npx skills add yyguo0314/infinite-canvas-prototype
 ```
 
 ### Option 2 · Manual `git clone`
@@ -59,13 +59,13 @@ Manual installation requires only Git. Choose the skills directory for your agen
 
 ```sh
 # Codex and agents that use the shared skills directory
-git clone <repo-url> ~/.agents/skills/infinite-canvas-prototype
+git clone https://github.com/yyguo0314/infinite-canvas-prototype.git ~/.agents/skills/infinite-canvas-prototype
 
 # Claude Code
-git clone <repo-url> ~/.claude/skills/infinite-canvas-prototype
+git clone https://github.com/yyguo0314/infinite-canvas-prototype.git ~/.claude/skills/infinite-canvas-prototype
 
 # Codex compatibility path
-git clone <repo-url> ~/.codex/skills/infinite-canvas-prototype
+git clone https://github.com/yyguo0314/infinite-canvas-prototype.git ~/.codex/skills/infinite-canvas-prototype
 ```
 
 ## Bundling & Iterating on Prototypes

@@ -1,0 +1,47 @@
+name: Publish skill
+on:
+  push:
+    branches: [main]
+    paths:
+      - SKILL.md
+      - assets/**
+      - scripts/inline-assets.mjs
+      - scripts/package-skill.sh
+      - .github/workflows/release.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+concurrency:
+  group: skill-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Build and validate
+        run: |
+          for file in assets/*.js scripts/inline-assets.mjs; do node --check "$file"; done
+          sh scripts/package-skill.sh
+          sh scripts/package-skill.sh --check
+      - name: Publish changed packages only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive=infinite-canvas-prototype.zip
+          digest=$(sha256sum "$archive" | cut -d' ' -f1)
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.draft == false and .prerelease == false)][0].assets[]? | select(.name == "infinite-canvas-prototype.zip") | .digest')
+          if [[ "$latest" == "sha256:$digest" ]]; then
+            echo "Package unchanged"
+            exit 0
+          fi
+          commit=$(git rev-parse HEAD)
+          tag="build-${GITHUB_RUN_NUMBER}-${commit:0:8}"
+          gh release create "$tag" "$archive" --target "$commit" --latest \
+            --title "Infinite Canvas · ${commit:0:8}" --notes "Source: $commit"

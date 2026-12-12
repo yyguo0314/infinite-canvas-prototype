@@ -43,14 +43,14 @@
 
 ## 安装方式
 
-任选一种方式安装。将 `<owner>` 替换为 GitHub 仓库所有者，或将 `<repo-url>` 替换为仓库克隆地址。
+[下载最新版 ZIP](https://github.com/yyguo0314/infinite-canvas-prototype/releases/latest/download/infinite-canvas-prototype.zip)
 
 ### 方式一 · 使用 Skills CLI（推荐）
 
 需要 Node.js（建议 22.20+）。默认安装到当前项目，加 `-g` 可全局安装。
 
 ```sh
-npx skills add <owner>/infinite-canvas-prototype
+npx skills add yyguo0314/infinite-canvas-prototype
 ```
 
 ### 方式二 · 手动 `git clone`
@@ -59,13 +59,13 @@ npx skills add <owner>/infinite-canvas-prototype
 
 ```sh
 # Codex 及使用共享技能目录的 Agent
-git clone <repo-url> ~/.agents/skills/infinite-canvas-prototype
+git clone https://github.com/yyguo0314/infinite-canvas-prototype.git ~/.agents/skills/infinite-canvas-prototype
 
 # Claude Code
-git clone <repo-url> ~/.claude/skills/infinite-canvas-prototype
+git clone https://github.com/yyguo0314/infinite-canvas-prototype.git ~/.claude/skills/infinite-canvas-prototype
 
 # Codex 兼容路径
-git clone <repo-url> ~/.codex/skills/infinite-canvas-prototype
+git clone https://github.com/yyguo0314/infinite-canvas-prototype.git ~/.codex/skills/infinite-canvas-prototype
 ```
 
 ## 单文件内嵌与迭代
