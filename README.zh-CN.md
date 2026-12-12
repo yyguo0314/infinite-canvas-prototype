@@ -132,7 +132,7 @@ sh scripts/package-skill.sh
 sh scripts/package-skill.sh --check
 ```
 
-[发版工作流](.github/workflows/release.yml) 在 `main` 分支变更或手动运行时执行校验。推送与版本号匹配的新标签（如 `v1.0.0`）后，工作流从该标签对应的提交打包，发布 `infinite-canvas-prototype.zip`。建议用附注标签填写发布说明。官网和命令行共用这个附件。
+[发版工作流](.github/workflows/release.yml) 在 `main` 分支变更或手动运行时执行校验。推送与版本号匹配的新标签（如 `v0.1.0`）后，工作流从该标签对应的提交打包，发布 `infinite-canvas-prototype.zip`。建议用附注标签填写发布说明。官网和命令行共用这个附件。
 
 ## 目录结构
 

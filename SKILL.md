@@ -2,7 +2,7 @@
 name: infinite-canvas-prototype
 description: Build or iterate on single-file interactive HTML product prototypes with a grouped canvas, light and dark themes, Chinese and English review tools, page directory, clickable flows, visual overviews, Play previews at phone sizes and web breakpoints, guided demos, scenarios, requirements, version change highlights, product summaries, copy editing, and persistent review notes.
 metadata:
-  version: "1.0.0"
+  version: "0.1.0"
 ---
 
 # Infinite Canvas Interactive Prototype Skill（无限画布交互原型技能）

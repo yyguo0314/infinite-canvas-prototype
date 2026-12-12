@@ -132,7 +132,7 @@ sh scripts/package-skill.sh
 sh scripts/package-skill.sh --check
 ```
 
-The [release workflow](.github/workflows/release.yml) validates changes on `main` and manual runs. Pushing a new matching tag such as `v1.0.0` publishes `infinite-canvas-prototype.zip` from the tagged commit. Use an annotated tag for release notes. The website and CLI use this same asset.
+The [release workflow](.github/workflows/release.yml) validates changes on `main` and manual runs. Pushing a new matching tag such as `v0.1.0` publishes `infinite-canvas-prototype.zip` from the tagged commit. Use an annotated tag for release notes. The website and CLI use this same asset.
 
 ## Repository Structure
 
