@@ -159,7 +159,8 @@ window.PrototypeFlows = (() => {
     bind(svg, '流程连线', 'Flow connectors', 'aria-label');
     svg.replaceChildren(defs);
 
-    let focused = [], clearTimer, revision = 0, frame = 0, filter = null;
+    let focused = [], clearTimer, revision = 0, frame = 0, filter = null, onCanvas = true;
+    const pendingScreens = new Set();
     const groups = new Set();
     const entries = flows.map(flow => {
       const groupName = typeof flow.group === 'string' ? flow.group.trim() : '';
@@ -218,8 +219,11 @@ window.PrototypeFlows = (() => {
     }
 
     function setView(view) {
+      const wasOnCanvas = onCanvas;
+      onCanvas = view === 'canvas';
+      if (onCanvas && !wasOnCanvas) scheduleRefresh();
       if (!bar) return;
-      bar.hidden = view !== 'canvas';
+      bar.hidden = !onCanvas;
       if (bar.hidden) highlight(null);
     }
 
@@ -241,7 +245,8 @@ window.PrototypeFlows = (() => {
       }
     }
 
-    function refresh() {
+    function draw(routes) {
+      if (!onCanvas || !routes.length) return;
       const matrix = svg.getScreenCTM()?.inverse();
       if (!matrix || !Number.isFinite(matrix.a)) return;
       const endpoints = new Map();
@@ -252,7 +257,7 @@ window.PrototypeFlows = (() => {
       }
 
       const screenPairs = new Map();
-      const measurements = entries.map(entry => {
+      const measurements = routes.map(entry => {
         const from = current(entry.flow.from), to = current(entry.flow.to);
         if (!from || !to || from.node === to.node) return null;
         const geometry = measureRoute(from, to, matrix);
@@ -264,21 +269,22 @@ window.PrototypeFlows = (() => {
         return geometry;
       });
       screenPairs.forEach(alignTracks);
-      entries.forEach(({ group, line, hit, label }, index) => {
+      routes.forEach(({ group, line, hit, label }, index) => {
         const geometry = measurements[index];
         group.toggleAttribute('data-flow-hidden', !geometry);
         label.toggleAttribute('data-flow-hidden', !geometry);
         if (!geometry) return;
         const { path, center } = route(geometry);
-        line.setAttribute('d', path);
-        hit.setAttribute('d', path);
-        label.setAttribute('transform', 'translate(' + center + ')');
+        const transform = 'translate(' + center + ')';
+        if (line.getAttribute('d') !== path) line.setAttribute('d', path);
+        if (hit.getAttribute('d') !== path) hit.setAttribute('d', path);
+        if (label.getAttribute('transform') !== transform) label.setAttribute('transform', transform);
       });
-      const widths = entries.map((entry, index) => {
+      const widths = routes.map((entry, index) => {
         if (!measurements[index] || entry.rect.hasAttribute('width')) return 0;
         return entry.text.getComputedTextLength() + 16;
       });
-      entries.forEach(({ rect }, index) => {
+      routes.forEach(({ rect }, index) => {
         if (widths[index]) {
           rect.setAttribute('width', widths[index]);
           rect.setAttribute('x', -widths[index] / 2);
@@ -337,10 +343,25 @@ window.PrototypeFlows = (() => {
       }
     }
 
-    function scheduleRefresh() {
+    function refresh() {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      pendingScreens.clear();
+      draw(entries);
+    }
+
+    function scheduleRefresh(event) {
+      if (!onCanvas) return;
+      const screen = event?.type === 'scroll' && event.target.closest?.('[data-screen-id]');
+      // A non-screen event invalidates every route, even when a scroll already queued this frame.
+      pendingScreens.add(screen ? screen.dataset.screenId : null);
       if (!frame) frame = requestAnimationFrame(() => {
         frame = 0;
-        refresh();
+        // Include all lanes of each affected pair, including reverse and dimmed routes.
+        const routes = pendingScreens.has(null) ? entries : entries.filter(({ flow }) =>
+          pendingScreens.has(String(flow.from.screen)) || pendingScreens.has(String(flow.to.screen)));
+        pendingScreens.clear();
+        draw(routes);
       });
     }
     window.addEventListener('resize', scheduleRefresh);

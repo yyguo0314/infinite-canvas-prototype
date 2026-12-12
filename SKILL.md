@@ -17,7 +17,7 @@ Include the following layers in a single `.html` file. Inline styles, scripts, a
 
 1. **Infinite Canvas Viewport（无限画布层）**
    - Include the shared **Settings（设置）** button in both views. Reviewers can switch theme and language independently, with both initially following the system. Keep product screens and visual samples faithful to their original design.
-   - Dot-grid background (`radial-gradient`), smooth mouse-drag panning on empty space, cursor-centered wheel zooming (`35%`–`150%`), and bottom-left zoom controls (`-` / `%` / `+` / `适配全览 Fit`).
+   - Dot-grid background (`radial-gradient`), smooth mouse-drag panning on empty space, cursor-centered wheel zooming (normally `35%`–`150%`), and bottom-left zoom controls (`-` / `%` / `+` / `适配全览 Fit`). Follow the [camera and scrolling rules](#canvas-camera-and-scrolling).
    - Lay out all core screens side-by-side (`x` spaced ~100px apart) on a transformable `#canvas-stage`.
    - Place a compact, collapsible **视觉概览** card to the left of the screens. Include it in Fit and hide it in Play.
    - Group related screens in labeled canvas sections. A collapsed **目录** opens the page list in either view and uses the host camera or Play screen switcher to navigate.
@@ -106,6 +106,14 @@ node scripts/inline-assets.mjs --check review.html
 - The first run expands placeholders and adds matching `@end-inline:assets/…` comments. A bare opening marker may precede only another opening marker, the enclosing closing tag, or end of file, allowing blank lines. To wrap existing code, add **both** markers around each asset first.
 - Edit components in `assets/`, sync in place or use `--out` for a separate file, then run `--check` on the exact file being delivered. Check is read-only and must exit 0. Fix stale content by syncing. Repair missing, crossed or nested markers before retrying. Only repository-relative CSS and JS paths under `assets/` are accepted. Avoid literal HTML closing tags inside assets.
 
+### Canvas Camera and Scrolling
+
+- Use one stage transform with `transform-origin: 0 0` and offsets in viewport pixels. Accumulate **every** wheel or drag input and write the transform once per `requestAnimationFrame`. For a viewport-local pointer `p`, use `p - (p - offset) * (newScale / oldScale)` on each axis. Normalize wheel units, reuse viewport bounds until they change, and update the percentage only when its displayed value changes.
+- Allow Fit, group and connector navigation below 35%. Keep the lower of the fitted scale and 35% as the manual minimum until the next navigation, so zooming out never zooms in and `+` then `-` returns to Fit. When a gesture interrupts a transition, take its starting pose from the **displayed** transform before cancelling the animation. Discard pending gesture writes when navigation or Play takes over.
+- During continuous zoom, apply `will-change: transform` to the stage and release it after input settles so text can sharpen. Transform a repeating grid tile on a separate layer to avoid repainting the full background. On icon-heavy screens, `contain: paint` can reduce repainting for fixed-size SVG icons whose artwork fits inside their bounds. Keep camera movement independent of screen rendering, connector measurement and product layout.
+- Preserve native scrolling inside screens and tools. Allow Ctrl/Meta + wheel or trackpad pinch to zoom the canvas over a screen. In Play, leave scrolling to the product.
+- Verify on a populated canvas. Try sustained zoom in both directions, Fit then minus, reversing midway through a transition, rapid pan, and scrolling screens in both views. Check cursor anchoring, frame intervals, connector alignment, final text clarity and that a pending frame cannot move the next view.
+
 ### Theme and Language（主题和语言）
 
 Inline [preferences.js](assets/preferences.js) and [preferences.css](assets/preferences.css) once as shown above. Use the same stable `data-prototype-id` on `<html>` as review. Wrap the existing scrollable toolbar and put the gear slot **outside** the scroller so it stays reachable on small screens.
@@ -165,7 +173,7 @@ flowLayer.setView(canvas.view);
 - A button click or `flowLayer.setFilter(name)` keeps matching lines and labels interactive and dims the rest, including ungrouped routes. Dimmed routes cannot receive clicks or keyboard activation. Keep all routes in track layout. `getFilter()` returns the selected name or `null` for **全部**. Use `setFilter(null)` to reset. An unknown name also resets the filter.
 - Use real target identifiers wherever possible. A screen boundary is the fallback when a visible screen lacks that target in the current scenario. Connections between hidden screens are omitted.
 - `bounds` encloses both endpoints in untransformed stage coordinates, with `left`, `top`, `right`, `bottom`, `width` and `height`. In `fitCanvasToBounds`, fit that rectangle inside the unobstructed canvas area with padding, accounting for an open review drawer, then aim the camera at its center. Return a promise if localization needs to wait for layout or camera animation. The component highlights both endpoints after the camera moves. Fit-to-bounds may temporarily zoom below the manual zoom range to show both endpoints.
-- Call `flowLayer.refresh()` after screens, scenarios, view modes or layout change. Call `flowLayer.highlight(flowId)` when a product control triggers that transition. A dimmed route stays dimmed and clears the previous highlight. Exclude `#flow-svg` and `[data-flow-tools]` from canvas gesture capture.
+- Call `flowLayer.refresh()` after screens, scenarios, view modes or layout change. Leave scroll refreshes to the component, which batches affected routes by screen. Call `flowLayer.highlight(flowId)` when a product control triggers that transition. A dimmed route stays dimmed and clears the previous highlight. Exclude `#flow-svg` and `[data-flow-tools]` from canvas gesture capture.
 - Verify reciprocal lines stay clear of screen content and each other. Move a trigger away from the card center, change zoom and switch scenarios. Activating the line still locates the exact trigger and destination.
 
 ### Wire the Style Overview into the HTML（接入视觉概览）
