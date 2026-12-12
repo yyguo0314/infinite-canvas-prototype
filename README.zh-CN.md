@@ -9,7 +9,13 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <strong>简体中文</strong>
+  <a href="README.md">English</a> · <strong>简体中文</strong> · <a href="https://yyguo0314.github.io/infinite-canvas-prototype-site/">官网</a> · <a href="https://yyguo0314.github.io/infinite-canvas-prototype-site/#demo">在线体验</a> · <a href="#安装与更新">安装与更新</a>
+</p>
+
+[![从画布打开目的地详情，加入收藏，再切换到单屏预览查看同步结果](docs/usage.webp)](docs/usage.mp4)
+
+<p align="center">
+  <a href="docs/usage.mp4">观看 24 秒使用视频（MP4）</a>
 </p>
 
 ---
@@ -31,31 +37,27 @@
   - **说明（`S`）** — 在页面元素上标注业务规则与边界条件。在抽屉底部预览或复制 Markdown 格式的**产品摘要**，用于需求文档或评审纪要。
   - **变更（`C`）** — 查看本轮改动与原因。页面可见的新增和调整项会显示 `Δ` 角标，已移除项仅保留在抽屉列表中。向产品摘要传入同一份版本数据即可附上变更记录。
 
-## 立即体验示例
-
-下载 [`yiyue-prototype.html`](yiyue-prototype.html) 后用现代浏览器直接打开即可，零依赖。在**画布**中体验页面分组、目录定位和视觉概览。
-
-在左下角的缩放控件旁选择**前往我的**或**返回推荐**，点击对应的连线或标签定位两端，再选**全部**恢复双向显示。
-
-进入**交互预览**，在**小屏 375 × 812**、**标准 390 × 844**（默认）和**大屏 430 × 932** 之间切换。打开一篇文章，对比各档尺寸下的标题排版和操作按钮。还可以体验五步流程导览和错误态重试，用 `E`、`A`、`S`、`C` 试用四种审阅模式。
-
 批注与编辑历史保存在当前浏览器的本地存储中。直接分享 HTML 文件不会携带个人批注，如需分享反馈请导出 Markdown。直接打开本地文件（`file://`）时，不同浏览器的存储策略可能不同。
 
-## 安装方式
+## 安装与更新
 
-[下载最新版 ZIP](https://github.com/yyguo0314/infinite-canvas-prototype/releases/latest/download/infinite-canvas-prototype.zip)
+[在官网选择助手](https://yyguo0314.github.io/infinite-canvas-prototype-site/#install) · [下载最新版 ZIP](https://github.com/yyguo0314/infinite-canvas-prototype/releases/latest/download/infinite-canvas-prototype.zip) · [历史版本](https://github.com/yyguo0314/infinite-canvas-prototype/releases)
 
-### 方式一 · 使用 Skills CLI（推荐）
+### 方式一 · 安装最新正式版（推荐）
 
-需要 Node.js（建议 22.20+）。默认安装到当前项目，加 `-g` 可全局安装。
+使用 Node.js 22.20.0 或更高版本。以 Codex 全局安装为例，首次安装、从解压目录迁移和后续更新都运行同一条命令。
 
 ```sh
-npx skills add yyguo0314/infinite-canvas-prototype
+npx skills@latest add https://github.com/yyguo0314/infinite-canvas-prototype/releases/latest/download/infinite-canvas-prototype.zip -g -a codex --copy
 ```
 
-### 方式二 · 手动 `git clone`
+使用 Claude Code 或 Cursor 时，将 `codex` 换成 `claude-code` 或 `cursor`。项目级安装和更新都要进入项目目录并去掉 `-g`。更新后新开对话即可使用。已有 HTML 中的组件需在下次迭代时单独同步。
 
-手动安装只需 Git。根据使用的 Agent 选择一个技能目录。
+查看安装目录中 `SKILL.md` 的 `metadata.version` 即可确认版本。回退时，将命令里的地址换成历史版本对应的 ZIP 附件链接。再次运行上面的命令即可恢复跟踪最新版。
+
+### 方式二 · 用 Git 跟踪开发分支
+
+按助手选择一个目录克隆仓库，后续在克隆目录中执行 `git pull --ff-only` 更新。
 
 ```sh
 # Codex 及使用共享技能目录的 Agent
@@ -91,15 +93,15 @@ git clone https://github.com/yyguo0314/infinite-canvas-prototype.git ~/.codex/sk
 </script>
 ```
 
-按需选择一种同步方式，再对要交付的文件执行 `--check`。校验只读，组件不同步或标记异常时返回非零退出码。
+将 `prototype.html` 换成你的原型文件路径。按需选择一种同步方式，再对要交付的文件执行 `--check`。校验只读，组件不同步或标记异常时返回非零退出码。
 
 ```sh
 # 原地同步并校验源文件
-node scripts/inline-assets.mjs yiyue-prototype.html
-node scripts/inline-assets.mjs --check yiyue-prototype.html
+node scripts/inline-assets.mjs prototype.html
+node scripts/inline-assets.mjs --check prototype.html
 
 # 或另存并校验新文件，保留源文件不变
-node scripts/inline-assets.mjs yiyue-prototype.html --out review.html
+node scripts/inline-assets.mjs prototype.html --out review.html
 node scripts/inline-assets.mjs --check review.html
 ```
 
@@ -114,6 +116,17 @@ node scripts/inline-assets.mjs --check review.html
 | `←` / `→` | Play 流程导览开启时切换上一步 / 下一步 |
 | `Esc` | 优先取消当前文案或批注草稿。无草稿时关闭当前抽屉、审阅模式、页面目录或流程导览，焦点回到对应按钮。 |
 
+## 准备发版
+
+在 [SKILL.md](SKILL.md) 中将 `metadata.version` 设为 `X.Y.Z`。修复问题递增补丁版本，新增兼容功能递增次版本，不兼容变更递增主版本。使用 Node.js、`zip`、`unzip` 和 `diff` 在本地打包并校验安装包内容和组件内嵌功能。
+
+```sh
+sh scripts/package-skill.sh
+sh scripts/package-skill.sh --check
+```
+
+[发版工作流](.github/workflows/release.yml) 在 `main` 分支变更或手动运行时执行校验。推送与版本号匹配的新标签（如 `v1.0.0`）后，工作流从该标签对应的提交打包，发布 `infinite-canvas-prototype.zip`。建议用附注标签填写发布说明。官网和命令行共用这个附件。
+
 ## 目录结构
 
 ```text
@@ -122,6 +135,7 @@ node scripts/inline-assets.mjs --check review.html
 ├── README.md                 # 英文说明文档（默认）
 ├── README.zh-CN.md           # 简体中文说明文档
 ├── scripts/
+│   ├── package-skill.sh      # 构建并校验发布用 ZIP
 │   └── inline-assets.mjs     # 零依赖单文件资产内嵌与校验脚本
 ├── assets/                   # 可直接内嵌的零依赖 CSS/JS 组件
 │   ├── icon.svg              # Skill 图标
@@ -134,7 +148,7 @@ node scripts/inline-assets.mjs --check review.html
 │   ├── review.{js,css}       # 文案直编（E）与持久化 DOM 批注（A）
 │   ├── specs.{js,css}        # 需求说明（S）与产品摘要导出
 │   └── changelog.{js,css}    # 本轮变更高亮（C）
-└── yiyue-prototype.html      # 完整的单文件交互示例原型
+└── docs/                     # README 使用视频和动态预览
 ```
 
 完整的编写与组件接入规范请阅读 [`SKILL.md`](SKILL.md)。

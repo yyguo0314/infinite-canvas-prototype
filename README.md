@@ -9,7 +9,13 @@
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="https://yyguo0314.github.io/infinite-canvas-prototype-site/">Website</a> · <a href="https://yyguo0314.github.io/infinite-canvas-prototype-site/#demo">Live demo</a> · <a href="#install-or-update">Install or update</a>
+</p>
+
+[![Open a destination, save it, and check the updated collection in Play mode](docs/usage.webp)](docs/usage.mp4)
+
+<p align="center">
+  <a href="docs/usage.mp4">Watch the 24-second walkthrough (MP4)</a>
 </p>
 
 ---
@@ -31,31 +37,27 @@
   - **Specs (`S`)** — Attach business rules and edge cases to screen elements. Use the drawer footer to preview or copy a **Product Summary** in Markdown for requirements documents and review notes.
   - **Changelog (`C`)** — Review what changed and why. Visible additions and updates get `Δ` badges. Removed items appear only in the drawer list. Pass the same release data to the product summary to include the changelog.
 
-## Try the Demo
-
-Download [`yiyue-prototype.html`](yiyue-prototype.html) and open it directly in a modern browser. No dependencies are required. In **Canvas**, explore the screen groups, page directory, and style overview.
-
-Choose **前往我的** (Go to Profile) or **返回推荐** (Back to Feed) beside the zoom controls. Click the matching line or label to locate both endpoints. Choose **全部** (All) to restore both directions.
-
-In **Play**, switch between **375 × 812**, **390 × 844** (default), and **430 × 932**. Open an article and compare its headline and action buttons across sizes. Try the five-step walkthrough, recover from the error state, and test the four review modes with `E`, `A`, `S`, and `C`.
-
 The current browser saves notes and edit history in local storage. The HTML file itself contains no personal notes. Export the Markdown to share feedback. Storage policies for local files (`file://`) vary by browser.
 
-## Installation
+## Install or update
 
-[Download the latest ZIP](https://github.com/yyguo0314/infinite-canvas-prototype/releases/latest/download/infinite-canvas-prototype.zip)
+[Choose your agent](https://yyguo0314.github.io/infinite-canvas-prototype-site/#install) · [Download the latest ZIP](https://github.com/yyguo0314/infinite-canvas-prototype/releases/latest/download/infinite-canvas-prototype.zip) · [Release history](https://github.com/yyguo0314/infinite-canvas-prototype/releases)
 
-### Option 1 · Skills CLI (Recommended)
+### Option 1 · Latest release (recommended)
 
-The CLI requires Node.js (22.20+ recommended). It installs into the current project by default. Add `-g` for a global installation.
+With Node.js 22.20.0 or later, run this command to install globally for Codex. Run it again to update or migrate from an extracted ZIP.
 
 ```sh
-npx skills add yyguo0314/infinite-canvas-prototype
+npx skills@latest add https://github.com/yyguo0314/infinite-canvas-prototype/releases/latest/download/infinite-canvas-prototype.zip -g -a codex --copy
 ```
 
-### Option 2 · Manual `git clone`
+For Claude Code or Cursor, replace `codex` with `claude-code` or `cursor`. For a project installation, run the command in the project without `-g` each time. Open a new conversation after updating. Existing HTML files keep their embedded components until you sync them.
 
-Manual installation requires only Git. Choose the skills directory for your agent.
+Check `metadata.version` in the installed `SKILL.md`. To roll back, replace the URL with the ZIP asset link from the desired release. Run the command above again to resume tracking the latest release.
+
+### Option 2 · Follow the development branch with Git
+
+Choose one directory for your agent. To update, run `git pull --ff-only` inside the clone.
 
 ```sh
 # Codex and agents that use the shared skills directory
@@ -91,15 +93,15 @@ For a new prototype, place each placeholder on its own line inside a dedicated `
 </script>
 ```
 
-Run the sync command for your workflow, then use `--check` on the file you plan to share. This read-only check exits with a nonzero status if a block is stale or a marker is invalid.
+Replace `prototype.html` with the path to your prototype. Run the sync command for your workflow, then use `--check` on the file you plan to share. This read-only check exits with a nonzero status if a block is stale or a marker is invalid.
 
 ```sh
 # Sync and check the original file
-node scripts/inline-assets.mjs yiyue-prototype.html
-node scripts/inline-assets.mjs --check yiyue-prototype.html
+node scripts/inline-assets.mjs prototype.html
+node scripts/inline-assets.mjs --check prototype.html
 
 # Or write and check a separate file, leaving the original untouched
-node scripts/inline-assets.mjs yiyue-prototype.html --out review.html
+node scripts/inline-assets.mjs prototype.html --out review.html
 node scripts/inline-assets.mjs --check review.html
 ```
 
@@ -114,6 +116,17 @@ node scripts/inline-assets.mjs --check review.html
 | `←` / `→` | Move between steps while Play **Walkthrough** is active |
 | `Esc` | Discard the current text or note draft first. With no draft, close the active drawer, review mode, directory, or walkthrough and return focus to its button. |
 
+## Preparing a release
+
+Set `metadata.version` in [SKILL.md](SKILL.md) to `X.Y.Z`. Increment the patch for fixes, the minor for compatible features, and the major for breaking changes. Build the ZIP and verify its contents and bundled components with Node.js, `zip`, `unzip` and `diff`.
+
+```sh
+sh scripts/package-skill.sh
+sh scripts/package-skill.sh --check
+```
+
+The [release workflow](.github/workflows/release.yml) validates changes on `main` and manual runs. Pushing a new matching tag such as `v1.0.0` publishes `infinite-canvas-prototype.zip` from the tagged commit. Use an annotated tag for release notes. The website and CLI use this same asset.
+
 ## Repository Structure
 
 ```text
@@ -122,6 +135,7 @@ node scripts/inline-assets.mjs --check review.html
 ├── README.md                 # Documentation (English, default)
 ├── README.zh-CN.md           # Documentation (Simplified Chinese)
 ├── scripts/
+│   ├── package-skill.sh      # Build and verify the release ZIP
 │   └── inline-assets.mjs     # Zero-dependency single-file HTML asset bundler & checker
 ├── assets/                   # Reusable zero-dependency CSS/JS modules
 │   ├── icon.svg              # Skill icon
@@ -134,7 +148,7 @@ node scripts/inline-assets.mjs --check review.html
 │   ├── review.{js,css}       # Copy editing (E) & persistent DOM annotations (A)
 │   ├── specs.{js,css}        # Requirements mode (S) & product summary export
 │   └── changelog.{js,css}    # Iteration change highlights (C)
-└── yiyue-prototype.html      # Full standalone interactive demo prototype
+└── docs/                     # README video and animated preview
 ```
 
 For full authoring and wiring conventions, see [`SKILL.md`](SKILL.md).

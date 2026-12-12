@@ -1,7 +1,10 @@
 name: Publish skill
+
 on:
   push:
     branches: [main]
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
     paths:
       - SKILL.md
       - assets/**
@@ -10,38 +13,69 @@ on:
       - .github/workflows/release.yml
   workflow_dispatch:
 
-permissions:
-  contents: write
 concurrency:
-  group: skill-release
+  group: ${{ github.ref_type == 'tag' && 'skill-release' || 'skill-validation' }}
   cancel-in-progress: false
 
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: '!github.event.deleted'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
           persist-credentials: false
+
+      - name: Validate the skill version
+        shell: ruby -ryaml {0}
+        run: |
+          header = File.read("SKILL.md", encoding: "UTF-8")[/\A---\r?\n(.*?)^---\r?$/m, 1]
+          skill = YAML.safe_load(header)
+          abort "Unexpected skill name" unless skill["name"] == "infinite-canvas-prototype"
+          version = skill.dig("metadata", "version")
+          abort "Expected metadata.version in X.Y.Z format" unless /\A(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}\z/.match?(version)
+          if ENV["GITHUB_REF_TYPE"] == "tag" && ENV.fetch("GITHUB_REF_NAME") != "v#{version}"
+            abort "Tag must be v#{version}"
+          end
+
       - name: Build and validate
         run: |
           for file in assets/*.js scripts/inline-assets.mjs; do node --check "$file"; done
           sh scripts/package-skill.sh
           sh scripts/package-skill.sh --check
-      - name: Publish changed packages only
+
+      - name: Publish the verified ZIP
+        if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
           archive=infinite-canvas-prototype.zip
-          digest=$(sha256sum "$archive" | cut -d' ' -f1)
-          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.draft == false and .prerelease == false)][0].assets[]? | select(.name == "infinite-canvas-prototype.zip") | .digest')
-          if [[ "$latest" == "sha256:$digest" ]]; then
-            echo "Package unchanged"
-            exit 0
+          releases="$RUNNER_TEMP/releases.json"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$releases"
+          existing=$(jq -r --arg tag "$GITHUB_REF_NAME" --arg name "$archive" '
+              .[] | select(.tag_name == $tag) |
+              if .draft or .prerelease then "reserved"
+              else (.assets | map(select(.name == $name)) | .[0].digest // "missing") end' "$releases")
+          if [[ -n "$existing" ]]; then
+            digest=$(sha256sum "$archive" | cut -d' ' -f1)
+            if [[ "$existing" == "sha256:$digest" ]]; then
+              echo "$GITHUB_REF_NAME already has this package"
+              exit 0
+            fi
+            echo "::error::An existing release for $GITHUB_REF_NAME needs review"
+            exit 1
           fi
-          commit=$(git rev-parse HEAD)
-          tag="build-${GITHUB_RUN_NUMBER}-${commit:0:8}"
-          gh release create "$tag" "$archive" --target "$commit" --latest \
-            --title "Infinite Canvas · ${commit:0:8}" --notes "Source: $commit"
+          # Backfills must not move the website's latest download to an older version.
+          newest=$(
+            {
+              echo "$GITHUB_REF_NAME"
+              jq -r '.[] | select(.draft == false and .prerelease == false) | .tag_name' "$releases"
+            } | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1
+          )
+          latest=false
+          if [[ "$newest" == "$GITHUB_REF_NAME" ]]; then latest=true; fi
+          gh release create "$GITHUB_REF_NAME" "$archive" --verify-tag \
+            --latest="$latest" --title "$GITHUB_REF_NAME" --notes-from-tag
