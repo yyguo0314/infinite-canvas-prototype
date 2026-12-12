@@ -2,7 +2,7 @@
 # Run from any directory. Only the skill and its runtime files belong in the download.
 set -eu
 cd "$(dirname "$0")/.."
-name=infinite-canvas-prototype
+name=prototype-design
 archive="$PWD/$name.zip"
 
 if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != --check ]; }; then

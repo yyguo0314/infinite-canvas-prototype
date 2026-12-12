@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="assets/icon.svg" width="64" height="64" alt="infinite-canvas-prototype">
+  <img src="assets/icon.svg" width="64" height="64" alt="prototype-design">
 </p>
 
-<h1 align="center">infinite-canvas-prototype</h1>
+<h1 align="center">prototype-design</h1>
 
 <p align="center">
   用这个 Agent Skill 在单个 HTML 文件中创建和迭代交互式产品原型，方便产品与研发一起核对页面流转、场景状态、业务规则与版本变更。
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <strong>简体中文</strong> · <a href="https://yyguo0314.github.io/infinite-canvas-prototype-site/">官网</a> · <a href="https://yyguo0314.github.io/infinite-canvas-prototype-site/#demo">在线体验</a> · <a href="#安装与更新">安装与更新</a>
+  <a href="README.md">English</a> · <strong>简体中文</strong> · <a href="https://yyguo0314.github.io/prototype-design-site/">官网</a> · <a href="https://yyguo0314.github.io/prototype-design-site/#demo">在线体验</a> · <a href="#安装与更新">安装与更新</a>
 </p>
 
 [![从画布打开目的地详情，加入收藏，再切换到单屏预览查看同步结果](docs/usage.webp)](docs/usage.mp4)
@@ -42,17 +42,19 @@
 
 ## 安装与更新
 
-[在官网选择助手](https://yyguo0314.github.io/infinite-canvas-prototype-site/#install) · [下载最新版 ZIP](https://github.com/yyguo0314/infinite-canvas-prototype/releases/latest/download/infinite-canvas-prototype.zip) · [历史版本](https://github.com/yyguo0314/infinite-canvas-prototype/releases)
+[在官网选择助手](https://yyguo0314.github.io/prototype-design-site/#install) · [下载最新版 ZIP](https://github.com/yyguo0314/prototype-design/releases/latest/download/prototype-design.zip) · [历史版本](https://github.com/yyguo0314/prototype-design/releases)
 
 ### 方式一 · 安装最新正式版（推荐）
 
 使用 Node.js 22.20.0 或更高版本。以 Codex 全局安装为例，首次安装、从解压目录迁移和后续更新都运行同一条命令。
 
 ```sh
-npx skills@latest add https://github.com/yyguo0314/infinite-canvas-prototype/releases/latest/download/infinite-canvas-prototype.zip -g -a codex --copy
+npx skills@latest add https://github.com/yyguo0314/prototype-design/releases/latest/download/prototype-design.zip -g -a codex --copy
 ```
 
 使用 Claude Code 或 Cursor 时，将 `codex` 换成 `claude-code` 或 `cursor`。项目级安装和更新都要进入项目目录并去掉 `-g`。更新后新开对话即可使用。已有 HTML 中的组件需在下次迭代时单独同步。
+
+如果安装过旧名称的技能，请先备份本地修改。安装 `prototype-design` 并确认助手能识别后，停用旧入口，避免重复。
 
 查看安装目录中 `SKILL.md` 的 `metadata.version` 即可确认版本。回退时，将命令里的地址换成历史版本对应的 ZIP 附件链接。再次运行上面的命令即可恢复跟踪最新版。
 
@@ -62,13 +64,13 @@ npx skills@latest add https://github.com/yyguo0314/infinite-canvas-prototype/rel
 
 ```sh
 # Codex 及使用共享技能目录的 Agent
-git clone https://github.com/yyguo0314/infinite-canvas-prototype.git ~/.agents/skills/infinite-canvas-prototype
+git clone https://github.com/yyguo0314/prototype-design.git ~/.agents/skills/prototype-design
 
 # Claude Code
-git clone https://github.com/yyguo0314/infinite-canvas-prototype.git ~/.claude/skills/infinite-canvas-prototype
+git clone https://github.com/yyguo0314/prototype-design.git ~/.claude/skills/prototype-design
 
 # Codex 兼容路径
-git clone https://github.com/yyguo0314/infinite-canvas-prototype.git ~/.codex/skills/infinite-canvas-prototype
+git clone https://github.com/yyguo0314/prototype-design.git ~/.codex/skills/prototype-design
 ```
 
 ## 单文件内嵌与迭代
@@ -132,7 +134,7 @@ sh scripts/package-skill.sh
 sh scripts/package-skill.sh --check
 ```
 
-对比上一个正式版和待发布提交，将用户可感知的变化整理到同一份 Markdown 文件中。依次使用 `## 简体中文` 和 `## English` 两个标题，两段说明覆盖相同的变更，段内小标题从 `###` 开始。[官网更新日志](https://yyguo0314.github.io/infinite-canvas-prototype-site/#changelog) 只展示当前语言对应的内容。
+对比上一个正式版和待发布提交，将用户可感知的变化整理到同一份 Markdown 文件中。依次使用 `## 简体中文` 和 `## English` 两个标题，两段说明覆盖相同的变更，段内小标题从 `###` 开始。[官网更新日志](https://yyguo0314.github.io/prototype-design-site/#changelog) 只展示当前语言对应的内容。
 
 将说明保存为 `release-notes.md`。在待发布提交上，将 `VERSION` 设为 `metadata.version` 的值（不带 `v`），再创建附注标签。加上 `--cleanup=verbatim` 可防止 Git 把 Markdown 标题当作注释删除。
 
@@ -140,7 +142,7 @@ sh scripts/package-skill.sh --check
 git tag -a "v${VERSION:?}" --cleanup=verbatim -F release-notes.md
 ```
 
-[发版工作流](.github/workflows/release.yml) 在 `main` 分支变更或手动运行时执行校验。推送新标签后，工作流使用标签附注作为发布说明，将对应提交打包为 `infinite-canvas-prototype.zip`，供官网和命令行共用。给已有版本补译时，直接编辑该版本的 GitHub Release 正文即可。
+[发版工作流](.github/workflows/release.yml) 在 `main` 分支变更或手动运行时执行校验。推送新标签后，工作流使用标签附注作为发布说明，将对应提交打包为 `prototype-design.zip`，供官网和命令行共用。给已有版本补译时，直接编辑该版本的 GitHub Release 正文即可。
 
 ## 目录结构
 

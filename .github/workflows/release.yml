@@ -33,7 +33,7 @@ jobs:
         run: |
           header = File.read("SKILL.md", encoding: "UTF-8")[/\A---\r?\n(.*?)^---\r?$/m, 1]
           skill = YAML.safe_load(header)
-          abort "Unexpected skill name" unless skill["name"] == "infinite-canvas-prototype"
+          abort "Unexpected skill name" unless skill["name"] == "prototype-design"
           version = skill.dig("metadata", "version")
           abort "Expected metadata.version in X.Y.Z format" unless /\A(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}\z/.match?(version)
           if ENV["GITHUB_REF_TYPE"] == "tag" && ENV.fetch("GITHUB_REF_NAME") != "v#{version}"
@@ -52,7 +52,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          archive=infinite-canvas-prototype.zip
+          archive=prototype-design.zip
           releases="$RUNNER_TEMP/releases.json"
           gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$releases"
           existing=$(jq -r --arg tag "$GITHUB_REF_NAME" --arg name "$archive" '

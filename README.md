@@ -1,15 +1,15 @@
 <p align="center">
-  <img src="assets/icon.svg" width="64" height="64" alt="infinite-canvas-prototype">
+  <img src="assets/icon.svg" width="64" height="64" alt="prototype-design">
 </p>
 
-<h1 align="center">infinite-canvas-prototype</h1>
+<h1 align="center">prototype-design</h1>
 
 <p align="center">
   Build and refine interactive product prototypes in a single HTML file. This agent skill helps product and engineering teams review screen flows, states, business rules, and changes between versions together.
 </p>
 
 <p align="center">
-  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="https://yyguo0314.github.io/infinite-canvas-prototype-site/">Website</a> · <a href="https://yyguo0314.github.io/infinite-canvas-prototype-site/#demo">Live demo</a> · <a href="#install-or-update">Install or update</a>
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="https://yyguo0314.github.io/prototype-design-site/">Website</a> · <a href="https://yyguo0314.github.io/prototype-design-site/#demo">Live demo</a> · <a href="#install-or-update">Install or update</a>
 </p>
 
 [![Open a destination, save it, and check the updated collection in Play mode](docs/usage.webp)](docs/usage.mp4)
@@ -42,17 +42,19 @@ The current browser saves notes and edit history in local storage. The HTML file
 
 ## Install or update
 
-[Choose your agent](https://yyguo0314.github.io/infinite-canvas-prototype-site/#install) · [Download the latest ZIP](https://github.com/yyguo0314/infinite-canvas-prototype/releases/latest/download/infinite-canvas-prototype.zip) · [Release history](https://github.com/yyguo0314/infinite-canvas-prototype/releases)
+[Choose your agent](https://yyguo0314.github.io/prototype-design-site/#install) · [Download the latest ZIP](https://github.com/yyguo0314/prototype-design/releases/latest/download/prototype-design.zip) · [Release history](https://github.com/yyguo0314/prototype-design/releases)
 
 ### Option 1 · Latest release (recommended)
 
 With Node.js 22.20.0 or later, run this command to install globally for Codex. Run it again to update or migrate from an extracted ZIP.
 
 ```sh
-npx skills@latest add https://github.com/yyguo0314/infinite-canvas-prototype/releases/latest/download/infinite-canvas-prototype.zip -g -a codex --copy
+npx skills@latest add https://github.com/yyguo0314/prototype-design/releases/latest/download/prototype-design.zip -g -a codex --copy
 ```
 
 For Claude Code or Cursor, replace `codex` with `claude-code` or `cursor`. For a project installation, run the command in the project without `-g` each time. Open a new conversation after updating. Existing HTML files keep their embedded components until you sync them.
+
+If you used the previous name, install `prototype-design`, check that it appears in your agent, then disable the old skill to avoid duplicate entries. Back up any local edits first.
 
 Check `metadata.version` in the installed `SKILL.md`. To roll back, replace the URL with the ZIP asset link from the desired release. Run the command above again to resume tracking the latest release.
 
@@ -62,13 +64,13 @@ Choose one directory for your agent. To update, run `git pull --ff-only` inside 
 
 ```sh
 # Codex and agents that use the shared skills directory
-git clone https://github.com/yyguo0314/infinite-canvas-prototype.git ~/.agents/skills/infinite-canvas-prototype
+git clone https://github.com/yyguo0314/prototype-design.git ~/.agents/skills/prototype-design
 
 # Claude Code
-git clone https://github.com/yyguo0314/infinite-canvas-prototype.git ~/.claude/skills/infinite-canvas-prototype
+git clone https://github.com/yyguo0314/prototype-design.git ~/.claude/skills/prototype-design
 
 # Codex compatibility path
-git clone https://github.com/yyguo0314/infinite-canvas-prototype.git ~/.codex/skills/infinite-canvas-prototype
+git clone https://github.com/yyguo0314/prototype-design.git ~/.codex/skills/prototype-design
 ```
 
 ## Bundling & Iterating on Prototypes
@@ -132,7 +134,7 @@ sh scripts/package-skill.sh
 sh scripts/package-skill.sh --check
 ```
 
-Compare the target commit with the previous stable release. Summarize the user-facing changes in one Markdown file with two headings, `## 简体中文` followed by `## English`. Cover the same changes in both sections and use `###` for subheadings. The [website](https://yyguo0314.github.io/infinite-canvas-prototype-site/#changelog) shows the section matching its current language.
+Compare the target commit with the previous stable release. Summarize the user-facing changes in one Markdown file with two headings, `## 简体中文` followed by `## English`. Cover the same changes in both sections and use `###` for subheadings. The [website](https://yyguo0314.github.io/prototype-design-site/#changelog) shows the section matching its current language.
 
 Save the notes as `release-notes.md`. At the release commit, create an annotated tag with `VERSION` set to `metadata.version` (without the `v`). Use `--cleanup=verbatim` to preserve Markdown headings that Git would otherwise strip as comments.
 
@@ -140,7 +142,7 @@ Save the notes as `release-notes.md`. At the release commit, create an annotated
 git tag -a "v${VERSION:?}" --cleanup=verbatim -F release-notes.md
 ```
 
-The [release workflow](.github/workflows/release.yml) runs checks on `main` and on manual runs. Pushing the new tag publishes its notes and the tagged commit’s `infinite-canvas-prototype.zip` for the website and CLI. To add a translation to an existing release, edit its GitHub Release description directly.
+The [release workflow](.github/workflows/release.yml) runs checks on `main` and on manual runs. Pushing the new tag publishes its notes and the tagged commit’s `prototype-design.zip` for the website and CLI. To add a translation to an existing release, edit its GitHub Release description directly.
 
 ## Repository Structure
 
