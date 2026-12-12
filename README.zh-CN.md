@@ -12,10 +12,10 @@
   <a href="README.md">English</a> · <strong>简体中文</strong> · <a href="https://yyguo0314.github.io/prototype-design-site/">官网</a> · <a href="https://yyguo0314.github.io/prototype-design-site/#demo">在线体验</a> · <a href="#安装与更新">安装与更新</a>
 </p>
 
-[![从画布打开目的地详情，加入收藏，再切换到单屏预览查看同步结果](docs/usage.webp)](docs/usage.mp4)
+[![在旅行 App 中收藏目的地，给收藏按钮添加批注，再验证改稿后的按钮仍能收藏](docs/usage.webp)](docs/usage.mp4)
 
 <p align="center">
-  <a href="docs/usage.mp4">观看 24 秒使用视频（MP4）</a>
+  <a href="docs/usage.mp4">观看完整演示（48 秒，MP4）</a> · 从 0:23 开始看如何给按钮添加批注，并让 AI 按批注改稿。
 </p>
 
 ---

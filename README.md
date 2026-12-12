@@ -12,10 +12,10 @@
   <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a> · <a href="https://yyguo0314.github.io/prototype-design-site/">Website</a> · <a href="https://yyguo0314.github.io/prototype-design-site/#demo">Live demo</a> · <a href="#install-or-update">Install or update</a>
 </p>
 
-[![Open a destination, save it, and check the updated collection in Play mode](docs/usage.webp)](docs/usage.mp4)
+[![Save a destination in the travel app, annotate the save button, and check that the redesigned button still works](docs/usage-en.webp)](docs/usage-en.mp4)
 
 <p align="center">
-  <a href="docs/usage.mp4">Watch the 24-second walkthrough (MP4)</a>
+  <a href="docs/usage-en.mp4">Watch the full demo (48 seconds, MP4)</a> · At 0:23, see how to add a note and ask AI to revise the button.
 </p>
 
 ---
