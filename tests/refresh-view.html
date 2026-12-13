@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- Open directly. This test reloads the same tab twice before reporting PASS. -->
+<html lang="en" data-prototype-id="refresh-view-test">
+<meta charset="utf-8">
+<title>Running</title>
+<link rel="stylesheet" href="../assets/camera.css">
+<main id="viewport" style="height: 240px">
+  <div id="pan"></div>
+  <div id="stage"></div>
+</main>
+<output>Running</output>
+<script src="../assets/camera.js"></script>
+<script>
+const stage = document.querySelector('#stage');
+const camera = PrototypeCamera.mount({
+  stage, viewport: document.querySelector('#viewport'), surface: document.querySelector('#pan')
+});
+const check = (pass, message) => { if (!pass) throw Error(message); };
+function report(text) {
+  document.title = document.querySelector('output').textContent = text;
+}
+function reloadFor(step) {
+  history.replaceState({ step }, '');
+  location.reload();
+}
+
+window.addEventListener('load', () => {
+  try {
+    let screen = 'home';
+    const saved = camera.rememberView(() => screen);
+    const step = history.state?.step;
+    if (step === 'canvas') {
+      check(saved?.view === 'canvas' && saved.screen === 'details', 'Canvas page');
+      const { x, y, scale } = saved.pose;
+      check(x === -84 && y === 36 && scale === .0025, 'Pending pan or zoom was lost');
+      camera.setView('canvas', () => camera.moveTo(saved.pose));
+      check(camera.scale === scale, 'Restored scale');
+      camera.setView('play', () => camera.moveTo({ x: 0, y: 0, scale: .65 }));
+      screen = 'saved';
+      reloadFor('play');
+    } else if (step === 'play') {
+      check(saved?.view === 'play' && saved.screen === 'saved' && !saved.pose, 'Play page');
+      history.replaceState(null, '');
+      report('PASS');
+    } else {
+      if (performance.getEntriesByType('navigation')[0].type === 'navigate') {
+        check(saved === null, 'A fresh tab inherited an old view');
+      }
+      screen = 'details';
+      camera.setView('canvas', () => camera.moveTo({ x: -168, y: 72, scale: .005 }));
+      camera.zoomTo(.0025, 0, 0);
+      reloadFor('canvas');
+    }
+  } catch (error) {
+    report('FAIL · ' + error.message);
+    throw error;
+  }
+});
+</script>
+</html>

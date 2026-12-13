@@ -128,6 +128,31 @@ window.PrototypeCamera = (() => {
       });
     }
 
+    // Call once before the first setView. Read the live screen and pose at pagehide,
+    // including any wheel input that has not reached the next animation frame.
+    function rememberView(getScreen) {
+      const project = document.documentElement.dataset.prototypeId;
+      const key = 'prototype-view/v1/' + JSON.stringify([project, location.pathname]);
+      const params = new URLSearchParams(location.hash.slice(1));
+      const link = JSON.stringify([params.get('view'), params.get('page')]);
+      window.addEventListener('pagehide', () => {
+        const entry = { link, view: play ? 'play' : 'canvas', screen: getScreen() };
+        if (!play) entry.pose = { x, y, scale };
+        try { sessionStorage.setItem(key, JSON.stringify(entry)); } catch { /* Storage may be blocked. */ }
+      });
+
+      // A freshly opened link should work even if its opener copied sessionStorage.
+      if (performance.getEntriesByType('navigation')[0]?.type !== 'reload') return null;
+      let saved;
+      try { saved = JSON.parse(sessionStorage.getItem(key)); } catch { return null; }
+      if (saved?.link !== link || !['play', 'canvas'].includes(saved.view) ||
+          typeof saved.screen !== 'string' || !saved.screen) return null;
+      const { view, screen, pose } = saved;
+      const valid = view === 'canvas' && pose && [pose.x, pose.y, pose.scale].every(Number.isFinite) &&
+        pose.scale > 0 && pose.scale <= 1.5;
+      return { view, screen, pose: valid ? { x: pose.x, y: pose.y, scale: pose.scale } : null };
+    }
+
     // Remember the intended offset if a taller layout temporarily clamps scrollTop.
     const scroll = new WeakMap();
     function setView(view, layout) {
@@ -156,7 +181,7 @@ window.PrototypeCamera = (() => {
       }
     }
     paint();
-    return { moveTo, zoomTo, setFitScale, setView, get scale() { return currentScale(); } };
+    return { moveTo, zoomTo, setFitScale, setView, rememberView, get scale() { return currentScale(); } };
   }
   return { mount };
 })();

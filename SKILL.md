@@ -26,7 +26,7 @@ Include the following layers in a single `.html` file. Inline styles, scripts, a
 2. **Real Interactive Screens + Play Mode（真实交互 + 单屏预览）**
    - Every screen is real interactive HTML/JS backed by a shared in-memory `state` object (not static mockups).
    - Forms, tabs, filters, checkboxes, creation drawers, and cross-screen selections MUST actually mutate `state` and re-render in sync across screens.
-   - Open new prototypes in **预览 (Play)** on the starting screen, ready for interaction. Keep **无限画布 (Infinite Canvas)**, **预览**, **编辑** and **批注** on the top bar. Put secondary tools in **更多工具 (More tools)** beside Settings. Start with all menus, drawers and inspection modes closed.
+   - Open a fresh tab in **预览 (Play)** on the starting screen unless a link specifies another destination. On reload, restore the view, current screen and, in Canvas, the zoom and pan. Keep **无限画布 (Infinite Canvas)**, **预览**, **编辑** and **批注** on the top bar. Put secondary tools in **更多工具 (More tools)** beside Settings. Start with all menus, drawers and inspection modes closed.
    - In Play, hide the top directory and Canvas zoom controls. Use one bottom page picker with previous/next buttons alongside the scenario dropdown. Offer **预览尺寸 (Viewport size)** in More tools. Preserve the current page, scroll positions, dialog, form drafts and shared product state on view and size changes.
    - In Play, clicking static content or the surrounding preview margin briefly outlines visible, enabled controls in the current screen or topmost dialog. Inline [preview-hints.css](assets/preview-hints.css) and [preview-hints.js](assets/preview-hints.js). Call `PrototypePreviewHints.show(surface, selector)` on click fallthrough, including inside embedded screens. Call `PrototypePreviewHints.clear()` on actions, scrolling, screen changes and review activation. Leave product and review actions intact.
    - If Play offers **原尺寸 (Full view)**, keep a visible **返回预览 (Back to preview)** button outside the scaled screen. Support Escape with focus inside the product, giving open product dialogs first priority. Restore the selected preview size and keyboard focus on return.
@@ -122,18 +122,38 @@ const camera = PrototypeCamera.mount({
   zoomLabel: document.querySelector('#zoom-value')
 });
 
-function switchView(view) {
+function switchView(view, restoredPose = null) {
   camera.setView(view, () => {
     state.view = view;
     workspace.dataset.view = view;
     updateToolbar(); // Keep the current screen selected. Update view controls and Play tools.
-    layoutActiveView(); // Fit the active Play screen or its Canvas frame via camera.moveTo.
+    if (restoredPose) {
+      state.fitMode = 'free';
+      camera.moveTo(restoredPose);
+    } else {
+      layoutActiveView();
+    }
   });
   refreshComponents(); // Refresh pins, directory and flows after scroll offsets are restored.
 }
+
+// Run once after mounting, before the first view layout.
+const saved = camera.rememberView(() => state.screen);
+const link = new URLSearchParams(location.hash.slice(1));
+const screenIds = new Set(canvasGroups.flatMap(group => group.pages.map(page => page.screen)));
+if (saved && screenIds.has(saved.screen)) {
+  state.screen = saved.screen;
+  switchView(saved.view, saved.pose);
+} else {
+  const page = link.get('page');
+  state.screen = screenIds.has(page) ? page : startScreen;
+  switchView(link.get('view') === 'canvas' ? 'canvas' : 'play');
+}
 ```
 
-- Call `switchView('play')` once after mounting. Keep one DOM tree for both views. Use CSS to show only the selected frame in Play. Mark nested scrolling regions with `data-scroll-key`. The camera remembers offsets on these elements and the screen nodes during synchronous layout. Keep form values in shared state on input. A view toggle must not call product navigation, reset data, replace screen HTML or dismiss a dialog.
+- Pass a getter for the live screen ID to `rememberView`. The camera saves the view, screen and Canvas pose to tab-local session storage on page hide. A new link such as `#view=canvas&page=home` sets the starting view and page. Refreshing that same link resumes the user's last selection. Missing pages or unavailable storage fall back to normal startup. Keep business data, form drafts and review state out of this record.
+- If the host tracks its own camera pose, restore `{ x, y, scale }` through its normal positioning function with animation off. Keep the host in free positioning mode so startup layout does not immediately fit the page again. Check reload after changing pages, panning and zooming below Fit, then check a fresh tab.
+- Keep one DOM tree for both views. Use CSS to show only the selected frame in Play. Mark nested scrolling regions with `data-scroll-key`. The camera remembers offsets on these elements and the screen nodes during synchronous layout. Keep form values in shared state on input. A view toggle must not call product navigation, reset data, replace screen HTML or dismiss a dialog.
 - **全览 (Fit)** clears the flow filter and frames all sections and the visual overview, allowing for padding and open tools. Compute the bounds when fitting. Keep layout reads out of wheel and drag handlers. Remove legacy minimum scales, minus-button redirects to Fit and resize handlers that reset manual zoom. Preserve a free camera pose even below the overview scale.
 - For Fit, directory, Play and connector navigation compute offsets in viewport pixels. Return `camera.moveTo({ x, y, scale }, smooth)` from the host's fit function to await smooth navigation. Use `camera.zoomTo(camera.scale * 1.15)` or divide by 1.15 for the zoom buttons. The optional `onGesture(pose)` callback can update host camera state once per frame. Keep product rendering and flow measurement out of this callback.
 - Drag or wheel on empty space to pan or zoom. Below 29% in Canvas, wheel over a thumbnail to zoom around the pointer too. At 29% and above, wheel inside screens scrolls the product and Ctrl/Meta + wheel zooms. Play preserves product scrolling at every size. Keep interactive frame controls outside the screen reachable with `pointer-events: auto`.

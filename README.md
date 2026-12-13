@@ -28,7 +28,9 @@
 
 ## Features
 
-New prototypes open in Play. The top bar keeps **Infinite Canvas**, **Play**, **Edit** and **Annotate** in view. Open **⋯** for Notes, Specs and Changes. In Play, this menu also offers viewport sizes and a guided walkthrough.
+New tabs open in Play unless the link specifies a different view or screen. **Reloading the same tab** restores the last view and screen, including zoom and pan in Infinite Canvas, when browser session storage is available.
+
+The top bar keeps **Infinite Canvas**, **Play**, **Edit** and **Annotate** in view. Open **⋯** for Notes, Specs and Changes. In Play, this menu also offers viewport sizes and a guided walkthrough.
 
 - **Infinite Canvas** — Use **Fit** to see all pages, then keep zooming out if needed. Below 29%, scrolling over a screen zooms the canvas. At 29% or above it scrolls the screen. Hold Ctrl or ⌘ to zoom over a screen at any scale.
 - **Page Directory** — In Infinite Canvas, open **Pages** in the top bar. Select a group to frame its pages and dim unrelated connectors, or choose an individual page to focus it. **Fit** clears the filter and restores the overview. Click a line or label to highlight both endpoints.
