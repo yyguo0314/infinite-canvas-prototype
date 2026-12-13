@@ -8,6 +8,7 @@ on:
     paths:
       - SKILL.md
       - references/**
+      - templates/**
       - assets/**
       - scripts/inline-assets.mjs
       - scripts/package-skill.sh

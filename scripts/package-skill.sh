@@ -13,11 +13,12 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 package="$work/expected/$name"
-mkdir -p "$package/assets" "$package/references" "$package/scripts"
+mkdir -p "$package/assets" "$package/references" "$package/scripts" "$package/templates"
 cp SKILL.md "$package/"
 cp assets/*.js assets/*.css assets/icon.svg "$package/assets/"
 cp references/*.md "$package/references/"
 cp scripts/inline-assets.mjs "$package/scripts/"
+cp templates/*.html "$package/templates/"
 
 if [ "${1-}" = --check ]; then
   unzip -qo "$archive" -d "$work/actual"
@@ -41,7 +42,7 @@ function* links(doc) {
 }
 
 const files = new Set(['SKILL.md']);
-for (const dir of ['assets', 'references', 'scripts']) {
+for (const dir of ['assets', 'references', 'scripts', 'templates']) {
   for (const name of readdirSync(dir)) files.add(join(dir, name));
 }
 const referenced = new Set();
@@ -77,6 +78,13 @@ NODE
   for file in assets/*.css assets/*.js; do
     grep -Fq "[@inline:$file," "$work/view.txt" || { echo "Missing --view fold: $file" >&2; exit 1; }
   done
+  node scripts/inline-assets.mjs templates/starter.html --out "$work/starter.html"
+  node scripts/inline-assets.mjs --check --require-core "$work/starter.html"
+  node scripts/inline-assets.mjs --view "$work/starter.html" > "$work/starter.txt"
+  # Strict mode checks pairing, but cannot detect a wholly missing optional pair.
+  for component in canvas-nav preview-hints; do
+    grep -Fq "[@inline:assets/$component.js," "$work/starter.txt" || { echo "Missing starter component: $component" >&2; exit 1; }
+  done
   exit
 fi
 
@@ -84,7 +92,7 @@ fi
   cd "$work/expected"
   export TZ=UTC LC_ALL=C
   # Normalize timestamps, permissions and file order across checkouts.
-  set -- "$name/SKILL.md" "$name"/assets/* "$name"/references/* "$name"/scripts/*
+  set -- "$name/SKILL.md" "$name"/assets/* "$name"/references/* "$name"/scripts/* "$name"/templates/*
   chmod 644 "$@"
   touch -t 200001010000 "$@"
   zip -qX "$work/$name.zip" "$@"

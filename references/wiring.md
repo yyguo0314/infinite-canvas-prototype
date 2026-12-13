@@ -11,6 +11,11 @@ Use only the sections for the capabilities selected in [SKILL.md](../SKILL.md).
 
 ## Inline assets
 
+[starter.html](../templates/starter.html) wires the base tools and directory to two linked screens.
+Copy and adapt its host, adding or removing optional pairs and their calls as needed. Expand the
+placeholders from the skill directory with `node scripts/inline-assets.mjs templates/starter.html --out prototype.html`
+(substitute your copy as the input if you edited it first).
+
 Use [inline-assets.mjs](../scripts/inline-assets.mjs) when generating or upgrading a prototype. It runs with Node.js built-ins only. Keep host code and embedded images outside managed blocks. For a new file, put each opening marker on a line of its own in a dedicated style or script tag. Load preferences in the head. Put the other scripts after the markup and before host initialization.
 
 This example shows all eleven pairs in load order. Keep preferences, camera and review.

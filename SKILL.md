@@ -10,6 +10,10 @@ metadata:
 Deliver one high-fidelity, self-contained `.html` file that opens offline in a modern browser.
 Inline all CSS, JavaScript, images and fonts. Require no build step, server or external dependency.
 
+For a new prototype, start with [starter.html](templates/starter.html). Run
+`node scripts/inline-assets.mjs templates/starter.html --out prototype.html` with a new output
+path, set a unique `data-prototype-id`, replace the sample screens and trim or extend the host as needed.
+
 ## Choose the scope（按任务启用能力）
 
 Use the same bundled components for all scopes. Keep working features when iterating.
