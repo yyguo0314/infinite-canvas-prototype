@@ -86,6 +86,13 @@ git clone https://github.com/yyguo0314/prototype-design.git ~/.codex/skills/prot
 
 ## 单文件内嵌与迭代
 
+新原型可直接使用[双页面模板](templates/starter.html)。内嵌大型 gzip 数据时，可按需接入[后台解压组件](references/wiring.md#embedded-archives)。默认模板不加载该组件。
+
+```sh
+node scripts/inline-assets.mjs templates/starter.html --out prototype.html
+node scripts/inline-assets.mjs --check --require-core prototype.html
+```
+
 [`scripts/inline-assets.mjs`](scripts/inline-assets.mjs) 仅使用 Node.js 内置模块，无需 `npm install`。脚本只将 [`assets/`](assets/) 中的代码同步到带有成对 `@inline` / `@end-inline` 标记的块中。已有内嵌代码需先用这两个标记成对包裹。业务逻辑、稳定标识和内嵌图片应放在标记块外。
 
 新建原型时，在独立的 `<style>` 或 `<script>` 标签中逐行放置占位符。首次运行会展开空占位符，并自动补齐匹配的 `@end-inline` 结束标记。
@@ -164,11 +171,14 @@ git tag -a "v${VERSION:?}" --cleanup=verbatim -F release-notes.md
 ├── SKILL.md                  # Skill 规范、核心架构与组件接入指南
 ├── README.md                 # 英文说明文档（默认）
 ├── README.zh-CN.md           # 简体中文说明文档
+├── references/               # 组件接入、迁移及验证指南
+├── templates/starter.html    # 预览和画布的双页面示例
 ├── scripts/
 │   ├── package-skill.sh      # 构建并校验发布用 ZIP
 │   └── inline-assets.mjs     # 零依赖单文件资产内嵌与校验脚本
 ├── assets/                   # 可直接内嵌的零依赖 CSS/JS 组件
 │   ├── icon.svg              # Skill 图标
+│   ├── archive.js            # 可选的 gzip 后台解压与本地回退
 │   ├── preferences.{js,css} # 工具栏、主题与语言设置
 │   ├── camera.{js,css}       # 画布缩放、平移与滚动位置保留
 │   ├── canvas-nav.{js,css}   # 画布分组与页面目录

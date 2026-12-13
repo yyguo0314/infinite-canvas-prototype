@@ -44,6 +44,7 @@ function checkComponents(marks, differences) {
     if (end) continue;
     if (seen.has(name)) differences.push(`Line ${index + 1}: duplicate inline asset: assets/${name}`);
     seen.add(name);
+    if (name === 'archive.js') continue; // Optional loader with no UI or stylesheet.
     components.add(name.slice(0, name.lastIndexOf('.')));
   }
   for (const component of components) {

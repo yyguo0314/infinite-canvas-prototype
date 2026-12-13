@@ -38,6 +38,7 @@ Read the indicated sections before their task. Combine rows when tasks overlap.
 | Generate or wire a prototype | [Inline order and events](references/wiring.md#inline-assets), [preferences](references/wiring.md#preferences), [camera](references/wiring.md#camera), [hints](references/wiring.md#preview-hints) and [review](references/wiring.md#review) |
 | Add Canvas features | Relevant [directory](references/wiring.md#canvas-directory), [flows](references/wiring.md#flows) and [visual overview](references/wiring.md#style-overview) sections |
 | Add Play features | Relevant [scenarios](references/wiring.md#scenarios), [sizes](references/wiring.md#viewport-switcher) and [walkthrough](references/wiring.md#walkthrough) sections |
+| Load large embedded gzip data or app bundles | [Optional archive reader](references/wiring.md#embedded-archives) and [performance checks](references/verification.md#large-prototypes) |
 | Add rules or a summary | [Requirements and summary](references/wiring.md#requirements) |
 | Apply exported notes | [Review and AI export](references/wiring.md#review), [changelog](references/wiring.md#changelog) and [identity](references/upgrade.md#preserve-identity-and-storage) |
 | Upgrade legacy HTML or embed screens | [Migration guide](references/upgrade.md) including [iframe handling](references/upgrade.md#embedded-screens), plus affected [wiring](references/wiring.md) sections |
@@ -143,6 +144,7 @@ node scripts/inline-assets.mjs <file>
 node scripts/inline-assets.mjs --check --require-core <file>
 ```
 
-Require one CSS/JS pair each for preferences, camera and review, paired assets for every
-other selected component, and no duplicates. Complete the [browser checks](references/verification.md)
+Require one CSS/JS pair each for preferences, camera and review and for every other selected
+UI component. The optional archive reader uses JS only. Never duplicate an asset.
+Complete the [browser checks](references/verification.md)
 for the selected scope. Report failures and unverified behavior separately.

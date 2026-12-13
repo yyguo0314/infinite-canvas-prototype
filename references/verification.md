@@ -26,11 +26,12 @@ Use disposable review data for destructive checks or simulated verdicts. Never r
   throttling. Time first use, first Canvas entry, uncached and cached page picks, and
   dense annotations. For rapid selection, report both the total and the wait after the
   last input. Repeat and report medians. Include the first opening of deferred panels.
-- [ ] For background unpacking, alternate cold starts with and without the worker.
+- [ ] For [embedded archives](wiring.md#embedded-archives), alternate cold starts with and without the worker.
   Compare unthrottled time to real interaction and main-thread long tasks separately.
   Check whether CPU throttling affects both threads before interpreting slowdowns.
   Force worker denial, a partial result and a timeout. Verify one local retry and
   cleanup. After worker exit, use a real control and open an uncached screen offline.
+  Check that bad data shows a load error and retired bundle URLs are revoked.
 - [ ] At the first visible frame, check target identity and hit testing before any
   settling delay. Confirm the real target responds, pins follow scroll and scenario changes, and
   edited text survives reload. A thumbnail or dismissed loading overlay alone is insufficient.

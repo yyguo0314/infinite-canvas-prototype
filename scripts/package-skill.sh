@@ -85,6 +85,10 @@ NODE
   for component in canvas-nav preview-hints; do
     grep -Fq "[@inline:assets/$component.js," "$work/starter.txt" || { echo "Missing starter component: $component" >&2; exit 1; }
   done
+  if grep -Fq '[@inline:assets/archive.js,' "$work/starter.txt"; then
+    echo "Keep the archive reader opt-in" >&2
+    exit 1
+  fi
   exit
 fi
 

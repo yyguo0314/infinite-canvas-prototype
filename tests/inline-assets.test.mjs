@@ -52,6 +52,19 @@ test('--check --require-core accepts the core alone or with complete optional pa
   assert.equal(fs.readFileSync(file, 'utf8'), stale);
 });
 
+test('archive.js is optional and script-only, with normal freshness and duplicate checks', t => {
+  const file = bundled(t, [...core, 'archive.js']);
+  run('--check', '--require-core', file);
+  assert.match(run('--view', file), /@inline:assets\/archive\.js,/);
+  const stale = fs.readFileSync(file, 'utf8').replace('archive.js\n', 'archive.js\nstale\n');
+  fs.writeFileSync(file, stale);
+  fails(/assets\/archive\.js is out of sync/, '--check', '--require-core', file);
+  fails(/duplicate inline asset: assets\/archive\.js/, '--check', '--require-core',
+    bundled(t, [...core, 'archive.js', 'archive.js']));
+  fails(/Missing paired asset: assets\/flows\.css/, '--check', '--require-core',
+    bundled(t, [...core, 'archive.js', 'flows.js']));
+});
+
 test('--require-core detects a deleted block that plain --check cannot see', t => {
   const file = bundled(t, core);
   const partial = fs.readFileSync(file, 'utf8').replace(

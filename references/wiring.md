@@ -5,6 +5,7 @@ Use only the sections for the capabilities selected in [SKILL.md](../SKILL.md).
 | Scope | Sections |
 | --- | --- |
 | Base | [Inline assets](#inline-assets), [preferences and toolbar](#preferences), [camera](#camera), [preview hints](#preview-hints), [review](#review) |
+| Large prototypes | [Rendering](#large-prototypes), [embedded archives](#embedded-archives) |
 | Canvas | [Directory](#canvas-directory), [flows](#flows), [style overview](#style-overview) |
 | Play | [Scenarios](#scenarios), [viewport switcher](#viewport-switcher), [walkthrough](#walkthrough) |
 | Review tools | [Requirements and product summary](#requirements), [changelog](#changelog) |
@@ -64,7 +65,7 @@ node scripts/inline-assets.mjs --check --require-core review.html
 
 - The first run expands placeholders and adds matching `@end-inline:assets/…` comments. A bare opening marker may precede only another opening marker, the enclosing closing tag, or end of file, allowing blank lines. To wrap existing code, add **both** markers around each asset first.
 - Edit components in `assets/`, sync in place or use `--out` for a separate file, then run `--check --require-core` on the exact file being delivered. Check is read-only and must exit 0. Fix stale content by syncing. Repair missing, crossed or nested markers before retrying. Only repository-relative CSS and JS paths under `assets/` are accepted. Avoid literal HTML closing tags inside assets.
-- Plain `--check` checks the declared blocks only. Strict mode also checks the three core pairs, matching CSS and JS for every other component, and duplicate declarations. It cannot check whether the host actually mounted a component. Use the [delivery checklist](verification.md).
+- Plain `--check` checks the declared blocks only. Strict mode also checks the three core pairs, matching CSS and JS for each selected UI component, and duplicate declarations. Only [the archive reader](#embedded-archives) is script-only. Verify that the host uses each component with the [delivery checklist](verification.md).
 - For an existing file, start with [the compact view and migration steps](upgrade.md). Paths inside markers always start with `assets/`, even though links in this reference use `../assets/`.
 
 ### Initialization and events
@@ -103,13 +104,56 @@ node scripts/inline-assets.mjs --check --require-core review.html
   Wait for the app, fonts and blocking overlays to settle. Avoid extra frames on a
   fully loaded page if its controls are already usable. Keep separate readiness
   checks for opening dialogs, media and 3D scenes.
-- If unpacking a large embedded archive blocks startup, try a single-use Web Worker
-  while the host initializes. Keep it only if paired measurements show a benefit.
-  Send an immutable Blob and return prepared Blobs in batches. Let the document
-  create long-lived URLs and rewrite references. Check the batch totals before use.
-  On unsupported workers, errors or timeout, discard partial URLs and retry locally
-  once from the original bytes. Terminate the worker and revoke its script URL on
-  every exit. Keep the isolated viewer's local path and existing CSP.
+- If unpacking large gzip data blocks startup, try the [archive reader](#embedded-archives)
+  while the host initializes. Keep the worker only if [paired measurements](verification.md#large-prototypes)
+  show a benefit. Omit the reader entirely for prototypes without compressed data.
+
+### Embedded archives
+
+Inline [archive.js](../assets/archive.js) once, with no CSS. Put the data outside its
+managed block. Start one shared load before mounting screens. Both methods accept
+gzip-compressed UTF-8 JSON as base64 text, a Blob, an ArrayBuffer or a Uint8Array.
+They require browser support for `DecompressionStream('gzip')`.
+
+```html
+<script id="records" type="application/octet-stream">REPLACE_WITH_BASE64_GZIP</script>
+<script>
+// @inline:assets/archive.js
+</script>
+<script>
+const data = document.getElementById('records');
+const records = PrototypeArchive.json(data.textContent.trim());
+data.remove();
+records.then(renderRecords).catch(showLoadError);
+</script>
+```
+
+Supply the host's render and error handlers. For an existing JSON schema, `json`
+returns the parsed value. For a trusted web app bundle, use `unpack` instead.
+Its JSON layout is `[entry, cssText, modules, files]`. For example, gzip and
+base64-encode this array before embedding it.
+
+```json
+["main.js", "p { color: teal }",
+  {"main.js": "export const label = '/assets/label.txt'"},
+  {"/assets/label.txt": ["text/plain", "Hello", true]}]
+```
+
+- Module keys map to JavaScript source. A file is `[mime, base64]` for binary data
+  or `[mime, text, true]` for plain text. Known `/assets/` paths in CSS and JS
+  (including a numeric `?t=` suffix) become document-owned Blob URLs.
+- `await PrototypeArchive.unpack(input, { importPrefix: 'app/' })` returns
+  `{ entry, styles, imports, fileMap, dispose }`. Use `styles` for the stylesheet,
+  `{ imports }` for the import map and `'app/' + entry` for the entry specifier.
+  The default prefix is empty. Use the same prefix as the bundled module imports.
+  The host decides what to execute. Keep the URLs until all consumers close,
+  then call `dispose()` when retiring the bundle.
+- A one-shot Blob worker returns prepared files and modules in batches. On denial,
+  errors, incomplete batches or timeout (`timeoutMs`, default 4000), the reader
+  releases temporary URLs and retries locally once. Handle rejection if that fails.
+  Use `{ worker: false }` for a local baseline or inside an isolated viewer.
+  Keep the existing CSP. For an opaque frame, pass the original compressed data
+  through its private channel and run the reader in that document.
 
 ## Preferences
 

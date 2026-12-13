@@ -86,6 +86,13 @@ git clone https://github.com/yyguo0314/prototype-design.git ~/.codex/skills/prot
 
 ## Bundling & Iterating on Prototypes
 
+For a new prototype, start with [the two-screen template](templates/starter.html). For large embedded gzip data, opt in to the [background archive reader](references/wiring.md#embedded-archives). The default template skips it.
+
+```sh
+node scripts/inline-assets.mjs templates/starter.html --out prototype.html
+node scripts/inline-assets.mjs --check --require-core prototype.html
+```
+
 [`scripts/inline-assets.mjs`](scripts/inline-assets.mjs) uses only built-in Node.js modules. No `npm install` is needed. It syncs code from [`assets/`](assets/) only inside matching `@inline` / `@end-inline` blocks. Wrap existing inline code in both markers before syncing. Keep prototype logic, stable IDs, and embedded images outside these blocks.
 
 For a new prototype, place each placeholder on its own line inside a dedicated `<style>` or `<script>` tag. The first run expands empty placeholders and adds the matching `@end-inline` markers.
@@ -164,11 +171,14 @@ The [release workflow](.github/workflows/release.yml) runs checks on `main` and 
 ├── SKILL.md                  # Skill instructions, architecture rules, and integration guides
 ├── README.md                 # Documentation (English, default)
 ├── README.zh-CN.md           # Documentation (Simplified Chinese)
+├── references/               # Wiring, migration and verification guides
+├── templates/starter.html    # Minimal Play and Canvas example
 ├── scripts/
 │   ├── package-skill.sh      # Build and verify the release ZIP
 │   └── inline-assets.mjs     # Zero-dependency single-file HTML asset bundler & checker
 ├── assets/                   # Reusable zero-dependency CSS/JS modules
 │   ├── icon.svg              # Skill icon
+│   ├── archive.js            # Optional gzip reader with local fallback
 │   ├── preferences.{js,css} # Toolbar, theme and language settings
 │   ├── camera.{js,css}       # Canvas zoom, pan and scroll retention
 │   ├── canvas-nav.{js,css}   # Canvas sections & page directory
