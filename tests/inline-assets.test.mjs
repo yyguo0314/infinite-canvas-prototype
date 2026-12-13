@@ -1,0 +1,185 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const script = fileURLToPath(new URL('../scripts/inline-assets.mjs', import.meta.url));
+
+function fixture(t, source) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'inline-assets-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'prototype.html');
+  fs.writeFileSync(file, source);
+  return file;
+}
+
+function run(...args) {
+  const result = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stderr, '');
+  return result.stdout;
+}
+
+function fails(pattern, ...args) {
+  const result = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8' });
+  assert.ifError(result.error);
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, pattern);
+}
+
+test('sync expands adjacent placeholders, preserves CRLF and repairs stale content', t => {
+  const source = '<script>\r\n// @inline:assets/preferences.js\r\n// @inline:assets/camera.js\r\n</script>';
+  const file = fixture(t, source);
+  fails(/missing @end-inline/, '--check', file);
+  assert.equal(fs.readFileSync(file, 'utf8'), source);
+  run(file);
+  const expected = source.replace(/\/\/ @inline:assets\/(.+)\r\n/g, (marker, name) => {
+    const asset = fs.readFileSync(new URL('../assets/' + name, import.meta.url), 'utf8').replace(/\r?\n/g, '\r\n');
+    return marker + asset + (asset.endsWith('\n') ? '' : '\r\n') + marker.replace('@inline:', '@end-inline:');
+  });
+  assert.equal(fs.readFileSync(file, 'utf8'), expected);
+  run('--check', file);
+  const stale = expected.replace('preferences.js\r\n', 'preferences.js\r\nstale\r\n');
+  fs.writeFileSync(file, stale);
+  fails(/Line 2: assets\/preferences.js is out of sync/, '--check', file);
+  assert.equal(fs.readFileSync(file, 'utf8'), stale);
+  run(file);
+  assert.equal(fs.readFileSync(file, 'utf8'), expected);
+});
+
+test('--out expands CSS into a separate file and rejects the input as the destination', t => {
+  const source = '<style>\n/* @inline:assets/camera.css */\n</style>\n';
+  const file = fixture(t, source);
+  const out = file + '.out';
+  run(file, '--out', out);
+  assert.match(fs.readFileSync(out, 'utf8'), /\/\* @end-inline:assets\/camera.css \*\/\n<\/style>/);
+  run('--check', out);
+  fails(/must differ/, file, '--out', file);
+  assert.equal(fs.readFileSync(file, 'utf8'), source);
+});
+
+test('only --view accepts old prototypes without markers, preserving blank and final lines', t => {
+  const file = fixture(t, '<main>\r\n\r\n  文本\r\n</main>');
+  fails(/No inline markers found/, file);
+  fails(/No inline markers found/, '--check', file);
+  assert.equal(run('--view', file), '1: <main>\n2: \n3:   文本\n4: </main>\n');
+  assert.equal(run('--view', file, '--lines', '2-3'), '2: \n3:   文本\n');
+  assert.equal(run('--view', file, '--lines', '5'), '');
+  assert.equal(run('--view', fixture(t, '')), '');
+});
+
+test('view folds complete JS and CSS blocks using original bytes without loading the assets', t => {
+  const js = '// @inline:assets/old/app.js\r\n中文\r\n// @end-inline:assets/old/app.js\r\n';
+  const css = '/* @inline:assets/old.css */\r\n/* @end-inline:assets/old.css */\r\n';
+  const source = '<script>\r\n' + js + '</script><style>\r\n' + css + '</style>\r\n';
+  const file = fixture(t, source);
+  const before = fs.statSync(file, { bigint: true });
+  const jsRow = '2-4: [@inline:assets/old/app.js, 3 lines, ' + Buffer.byteLength(js) + ' bytes]\n';
+  const cssRow = '6-7: [@inline:assets/old.css, 2 lines, ' + Buffer.byteLength(css) + ' bytes]\n';
+  const middle = jsRow + '5: </script><style>\n' + cssRow;
+  assert.equal(run('--view', file), '1: <script>\n' + middle + '8: </style>\n');
+  assert.equal(run('--view', file, '--lines', '3'), jsRow);
+  assert.equal(run('--view', file, '--lines', '4-6'), middle);
+  assert.equal(run('--view', file, '--lines', '8-100'), '8: </style>\n');
+  assert.equal(fs.readFileSync(file, 'utf8'), source);
+  const after = fs.statSync(file, { bigint: true });
+  assert.equal(after.ino, before.ino);
+  assert.equal(after.mtimeNs, before.mtimeNs);
+  assert.deepEqual(fs.readdirSync(path.dirname(file)), ['prototype.html']);
+});
+
+test('long data URIs fold in place at 256 characters, leaving attributes, CSS and short URIs', t => {
+  const png = 'data:image/png;base64,';
+  const svg = 'data:image/svg+xml;charset=utf-8,';
+  const payload = 'A'.repeat(256 - png.length);
+  const small = png + payload.slice(1);
+  const encoded = '%3Csvg%3E'.repeat(50);
+  const raw = "<svg xmlns='http://www.w3.org/2000/svg'>" + '中'.repeat(300) + '</svg>';
+  const source = [
+    '<img src="' + png + payload + '" alt="logo" data-mini="' + small + '">',
+    'a{background:url(' + svg + encoded + ')} b{background:url("' + png + payload + '")}',
+    '<img src="' + svg + raw + '" width="32">',
+  ].join('\n');
+  const summary = png + '[' + payload.length + ' bytes omitted]';
+  assert.equal(run('--view', fixture(t, source)),
+    '1: <img src="' + summary + '" alt="logo" data-mini="' + small + '">\n' +
+    '2: a{background:url(' + svg + '[' + encoded.length + ' bytes omitted])} b{background:url("' + summary + '")}\n' +
+    '3: <img src="' + svg + '[' + Buffer.byteLength(raw) + ' bytes omitted]" width="32">\n');
+});
+
+test('single-line non-JS scripts keep surrounding markup and count UTF-8 body bytes', t => {
+  const body = '界'.repeat(1025);
+  const small = 'x'.repeat(1024);
+  const tag = '<SCRIPT title="x > y" ID="a" TYPE = "Application/Octet-Stream">';
+  const other = "<script type='application/json; charset=utf-8' id='tiles'>";
+  const keep = '<script type=text/plain>' + small + '</script>';
+  const file = fixture(t, 'before' + tag + body + '</SCRIPT>text' + other + body + '</script>after\n' + keep);
+  const summary = '[' + Buffer.byteLength(body) + ' bytes]</script>';
+  assert.equal(run('--view', file), '1: before' + tag + summary + 'text' + other + summary + 'after\n2: ' + keep + '\n');
+});
+
+test('multiline data scripts retain intersecting ranges and separate adjacent host markup', t => {
+  const body = '\r\n' + 'xyz'.repeat(400) + '\r\n';
+  const file = fixture(t, 'top\r\n<p>a</p><script\r\n id="data" type=text/plain>' + body + '</script><b>b</b>\r\nend\r\n');
+  const summary = '2-5: <script id="data" type=text/plain>[' + Buffer.byteLength(body) + ' bytes]</script>\n';
+  assert.equal(run('--view', file), '1: top\n2: <p>a</p>\n' + summary + '5: <b>b</b>\n6: end\n');
+  assert.equal(run('--view', file, '--lines', '4'), summary);
+  assert.equal(run('--view', file, '--lines', '5-6'), summary + '5: <b>b</b>\n6: end\n');
+});
+
+test('view retains executable scripts and ignores misleading type attributes and HTML comments', t => {
+  const js = 'const value = "' + 'a'.repeat(1050) + '";';
+  const attrs = ['', ' type=module', ' type="text/javascript; charset=utf-8"', " type='application/javascript'",
+    ' type="text/ecmascript"', ' data-type="application/json"', ' title="a type=text/plain"'];
+  const lines = attrs.map(attr => '<script' + attr + '>' + js + '</script>');
+  lines.push('<!-- <script type="application/json">' + js + '</script> -->');
+  lines.push('<textarea><script type="text/plain">' + js + '</script></textarea>');
+  lines.push('<style>div::after{content:\'<script type="text/plain">' + js + '</script>\'}</style>');
+  lines.push('<script>const tag = "<script type=text/plain>";' + js + '</script>');
+  assert.equal(run('--view', fixture(t, lines.join('\n'))), lines.map((s, i) => (i + 1) + ': ' + s + '\n').join(''));
+});
+
+test('view truncates only remaining long lines, preserving both ends and Unicode character counts', t => {
+  const left = 'a'.repeat(999) + '🌿';
+  const right = '🌍' + 'z'.repeat(999);
+  const file = fixture(t, left + right + '\n' + left + '中🪴文' + right + '\nlast');
+  assert.equal(run('--view', file), '1: ' + left + right + '\n2: ' + left + '[3 characters omitted]' + right + '\n3: last\n');
+});
+
+test('bad markers fail sync and view even outside the requested lines, without partial output', t => {
+  const open = '// @inline:assets/camera.js\n';
+  const close = '// @end-inline:assets/camera.js\n';
+  for (const [block, error] of [
+    [close, /Line 2: .*unexpected @end-inline/],
+    [open + 'stale\n', /Line 2: .*missing @end-inline/],
+    [open + 'code\n' + open + close + close, /Line 2: .*nested block/],
+    [open + '// @end-inline:assets/review.js', /Line 2: .*expected matching @end-inline/],
+    [open + '</script>\n' + close, /Line 2: .*expected matching @end-inline/],
+    ['// @inline:assets/../camera.js', /Line 2: invalid inline marker/],
+  ]) {
+    const source = '<script>\n' + block;
+    const file = fixture(t, source);
+    fails(error, file);
+    fails(error, '--view', file, '--lines', '1');
+    assert.equal(fs.readFileSync(file, 'utf8'), source);
+  }
+});
+
+test('invalid ranges, mixed modes and non-UTF-8 input fail without writing', t => {
+  const file = fixture(t, '// @inline:assets/camera.js\n');
+  for (const value of ['0', '0-1', '2-1', '2-', '-2', 'a', '1.5', '1-2-3', '9007199254740992']) {
+    fails(/--lines/, '--view', file, '--lines', value);
+  }
+  fails(/Usage/, '--view', file, '--lines');
+  fails(/Usage/, '--view', file, '--out', file + '.out');
+  fails(/Usage/, '--view', '--check', file);
+  fails(/Usage/, file, '--lines', '1');
+  assert.equal(fs.existsSync(file + '.out'), false);
+  assert.equal(fs.readFileSync(file, 'utf8'), '// @inline:assets/camera.js\n');
+  fails(/UTF-8/, '--view', fixture(t, Buffer.from([0xff])));
+});
