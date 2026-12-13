@@ -210,7 +210,7 @@ window.PrototypeFlows = (() => {
     rect.setAttribute('x', -width / 2);
   }
 
-  function mount({ stage, svg, flows, locate, filterContainer }) {
+  function mount({ stage, svg, flows, locate, filterContainer, onFilterSelect }) {
     if (!stage?.contains(svg) || typeof locate !== 'function') {
       throw new Error('Flows require an SVG inside the canvas stage and a locate callback.');
     }
@@ -272,6 +272,7 @@ window.PrototypeFlows = (() => {
     // Label clicks take precedence over the wide hit areas of any crossing lines.
     svg.append(...entries.map(entry => entry.label));
 
+    // Existing HTML may still supply a standalone filter. New hosts use the directory.
     const bar = groups.size >= 2 && filterContainer;
     const buttons = new Map();
     if (bar) {
@@ -284,7 +285,15 @@ window.PrototypeFlows = (() => {
         if (name === null) bind(button, '全部', 'All');
         else button.textContent = name;
         button.setAttribute('aria-pressed', String(name === filter));
-        button.addEventListener('click', () => setFilter(name));
+        button.addEventListener('click', () => {
+          setFilter(name);
+          if (!onFilterSelect) return;
+          const screens = new Set();
+          for (const { groupName, flow } of entries) {
+            if (groupName === name) screens.add(flow.from.screen).add(flow.to.screen);
+          }
+          onFilterSelect(name, screens);
+        });
         buttons.set(name, button);
       }
       bar.append(...buttons.values());

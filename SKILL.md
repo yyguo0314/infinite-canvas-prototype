@@ -17,17 +17,17 @@ Include the following layers in a single `.html` file. Inline styles, scripts, a
 
 1. **Infinite Canvas Viewport（无限画布层）**
    - Include the shared **Settings（设置）** button in both views. Reviewers can switch theme and language independently, with both initially following the system. Keep product screens and visual samples faithful to their original design.
-   - Dot-grid background (`radial-gradient`), smooth mouse-drag panning on empty space, cursor-centered wheel zooming (from the smaller of Fit and `35%` up to `150%`), and bottom-left zoom controls (`-` / `%` / `+` / `适配全览 Fit`). Follow the [camera and scrolling rules](#canvas-camera-and-scrolling).
+   - Dot-grid background (`radial-gradient`), smooth mouse-drag panning on empty space, cursor-centered wheel zooming up to `150%` with continuous zoom out past the overview, and bottom-left zoom controls (`−` / `%` / `+` / **全览** or **Fit**). Follow the [camera and scrolling rules](#canvas-camera-and-scrolling).
    - Lay out all core screens side-by-side (`x` spaced ~100px apart) on a transformable `#canvas-stage`.
    - Place a compact, collapsible **视觉概览** card to the left of the screens. Include it in Fit and hide it in Play.
-   - Group related screens in labeled canvas sections. A collapsed **目录** opens the page list in either view and uses the host camera or Play screen switcher to navigate.
+   - Group related screens in labeled canvas sections. **目录 (Pages)** in the top bar is the only Canvas page navigator. Click a group to fit its pages and filter its connectors. Click a page to focus it. The Canvas footer contains just the zoom controls and **全览 (Fit)**.
    - Keep overview arrows in the space between cards, with separate tracks for reciprocal navigation. A click on the line or trigger label brings the actual navigation control and destination element into view and highlights them together. Highlight the corresponding line when the user triggers navigation from the screen.
 
 2. **Real Interactive Screens + Play Mode（真实交互 + 单屏预览）**
    - Every screen is real interactive HTML/JS backed by a shared in-memory `state` object (not static mockups).
    - Forms, tabs, filters, checkboxes, creation drawers, and cross-screen selections MUST actually mutate `state` and re-render in sync across screens.
-   - Open new prototypes in **预览 (Play)** on the starting screen, ready for interaction. Keep **画布 (Canvas)**, **预览**, **编辑** and **批注** on the top bar. Put secondary tools in **更多工具 (More tools)** beside Settings. Start with all menus, drawers and inspection modes closed.
-   - Keep the page and scenario pickers together in Play. Offer **预览尺寸 (Viewport size)** in More tools. Preserve the current page, scroll positions, dialog, form drafts and shared product state on view and size changes.
+   - Open new prototypes in **预览 (Play)** on the starting screen, ready for interaction. Keep **无限画布 (Infinite Canvas)**, **预览**, **编辑** and **批注** on the top bar. Put secondary tools in **更多工具 (More tools)** beside Settings. Start with all menus, drawers and inspection modes closed.
+   - In Play, hide the top directory and Canvas zoom controls. Use one bottom page picker with previous/next buttons alongside the scenario dropdown. Offer **预览尺寸 (Viewport size)** in More tools. Preserve the current page, scroll positions, dialog, form drafts and shared product state on view and size changes.
    - In Play, clicking static content or the surrounding preview margin briefly outlines visible, enabled controls in the current screen or topmost dialog. Inline [preview-hints.css](assets/preview-hints.css) and [preview-hints.js](assets/preview-hints.js). Call `PrototypePreviewHints.show(surface, selector)` on click fallthrough, including inside embedded screens. Call `PrototypePreviewHints.clear()` on actions, scrolling, screen changes and review activation. Leave product and review actions intact.
    - If Play offers **原尺寸 (Full view)**, keep a visible **返回预览 (Back to preview)** button outside the scaled screen. Support Escape with focus inside the product, giving open product dialogs first priority. Restore the selected preview size and keyboard focus on return.
    - Offer **流程导览** in Play for a short review path with steps that prepare the real screens and scenarios. Start with the guide closed so the prototype is immediately interactive.
@@ -134,12 +134,12 @@ function switchView(view) {
 ```
 
 - Call `switchView('play')` once after mounting. Keep one DOM tree for both views. Use CSS to show only the selected frame in Play. Mark nested scrolling regions with `data-scroll-key`. The camera remembers offsets on these elements and the screen nodes during synchronous layout. Keep form values in shared state on input. A view toggle must not call product navigation, reset data, replace screen HTML or dismiss a dialog.
-- Measure the full canvas once during Canvas layout, including sections, visual overview, padding and space reserved for tools. Call `camera.setFitScale(overviewPose.scale)` before the first manual zoom and whenever these bounds or the available area change. Use that same pose for Fit. Page and connector navigation must preserve the overview minimum. Keep layout reads out of wheel and drag handlers.
+- **全览 (Fit)** clears the flow filter and frames all sections and the visual overview, allowing for padding and open tools. Compute the bounds when fitting. Keep layout reads out of wheel and drag handlers. Remove legacy minimum scales, minus-button redirects to Fit and resize handlers that reset manual zoom. Preserve a free camera pose even below the overview scale.
 - For Fit, directory, Play and connector navigation compute offsets in viewport pixels. Return `camera.moveTo({ x, y, scale }, smooth)` from the host's fit function to await smooth navigation. Use `camera.zoomTo(camera.scale * 1.15)` or divide by 1.15 for the zoom buttons. The optional `onGesture(pose)` callback can update host camera state once per frame. Keep product rendering and flow measurement out of this callback.
-- Drag or wheel on empty space to pan or zoom. Inside screens preserve native scrolling and reserve Ctrl/Meta + wheel for pointer-centered zoom. Play leaves scrolling to the product. Keep interactive frame controls outside the screen reachable with `pointer-events: auto`.
-- When a review overlay covers an embedded screen, keep wheel scrolling available in the list under the pointer while blocking product clicks. If hints use proxy elements, pass an optional third argument to `PrototypePreviewHints.show(surface, selector, accepts)`. The callback receives a proxy and can check that its source control is reachable in the embedded document. Do this on hint requests, outside the scroll loop.
+- Drag or wheel on empty space to pan or zoom. Below 29% in Canvas, wheel over a thumbnail to zoom around the pointer too. At 29% and above, wheel inside screens scrolls the product and Ctrl/Meta + wheel zooms. Play preserves product scrolling at every size. Keep interactive frame controls outside the screen reachable with `pointer-events: auto`.
+- For embedded screens, keep a thumbnail hit layer above iframes below 29% in Canvas so wheel events reach the camera. When forwarding wheel input through a review overlay, skip events already handled by the camera (`event.defaultPrevented`). If hints use proxy elements, pass an optional third argument to `PrototypePreviewHints.show(surface, selector, accepts)`. The callback receives a proxy and can check that its source control is reachable in the embedded document. Do this on hint requests, outside the scroll loop.
 - On large canvases, keep the loading skeleton visible at overview scale with static placeholders. Animate the detailed view. Test zoom and scrolling with loading, review pins and a long notes list, plus rapid page changes. Check the final page and the number of live screens after the last selection.
-- Verify on a populated canvas. For a large layout, check that minus and wheel reach the Fit scale before the first Fit, after page navigation and after resizing. Try sustained zoom in both directions, Fit then minus, reversing midway through a transition, rapid pan, and scrolling screens in both views. Check cursor anchoring, frame intervals, connector alignment, final text clarity and that a pending frame cannot move the next view.
+- Verify on a populated canvas. Zoom out past Fit with minus and the wheel, resize and switch views. Test both wheel directions over thumbnails, native scrolling in larger screens, reversing midway through a transition and rapid pan. Check cursor anchoring, sub-percent labels, frame intervals, connector alignment and that pending input cannot move the next view.
 
 ### Theme and Language（主题和语言）
 
@@ -148,7 +148,8 @@ Inline [preferences.js](assets/preferences.js) and [preferences.css](assets/pref
 ```html
 <header class="ic-pref-bar">
   <div class="cs-toolbar">
-    <button type="button" data-view-button="canvas" data-ui-en="Canvas">画布</button>
+    <div id="directory" hidden></div>
+    <button type="button" data-view-button="canvas" data-ui-en="Infinite Canvas">无限画布</button>
     <button type="button" data-view-button="play" data-ui-en="Play">预览</button>
     <div data-review-tools></div>
   </div>
@@ -160,13 +161,18 @@ Inline [preferences.js](assets/preferences.js) and [preferences.css](assets/pref
     </div>
   </div>
 </header>
-<!-- In the Play controls, next to the page picker -->
-<select data-scenario-picker aria-label="场景" data-ui-aria-en="Scenario">
-  <option value="normal" data-ui-en="Normal">默认</option>
-  <option value="empty" data-ui-en="Empty">无内容</option>
-  <option value="loading" data-ui-en="Loading">加载中</option>
-  <option value="error" data-ui-en="Error">异常</option>
-</select>
+<!-- In the footer, outside the stage -->
+<div data-play-pages hidden>
+  <button type="button" id="prev" aria-label="上一页" data-ui-aria-en="Previous page">‹</button>
+  <select id="page-picker" aria-label="切换页面" data-ui-aria-en="Switch screen"></select>
+  <button type="button" id="next" aria-label="下一页" data-ui-aria-en="Next page">›</button>
+  <select data-scenario-picker aria-label="场景" data-ui-aria-en="Scenario">
+    <option value="normal" data-ui-en="Normal">默认</option>
+    <option value="empty" data-ui-en="Empty">无内容</option>
+    <option value="loading" data-ui-en="Loading">加载中</option>
+    <option value="error" data-ui-en="Error">异常</option>
+  </select>
+</div>
 <script>
   PrototypePreferences.mount();
   const picker = document.querySelector('[data-scenario-picker]');
@@ -184,22 +190,21 @@ Inline [preferences.js](assets/preferences.js) and [preferences.css](assets/pref
 
 ### Wire the Flow Component into the HTML（接入流程连线）
 
-Inline [flows.css](assets/flows.css) and [flows.js](assets/flows.js). Put an empty `<svg id="flow-svg"></svg>` directly inside the positioned, transformable `#canvas-stage`. Declare each real trigger and destination using the same `data-screen-id` and `data-proto-el` used for review. For a **Flow Filter（流程筛选）**, place an empty `<div data-flow-tools hidden></div>` beside the zoom controls, outside the scaled stage and pan surface.
+Inline [flows.css](assets/flows.css) and [flows.js](assets/flows.js). Put an empty `<svg id="flow-svg"></svg>` directly inside the positioned, transformable `#canvas-stage`. Declare each real trigger and destination using the same `data-screen-id` and `data-proto-el` used for review. The page directory handles flow filtering.
 
 ```js
 const flowLayer = PrototypeFlows.mount({
   stage: document.querySelector('#canvas-stage'),
   svg: document.querySelector('#flow-svg'),
-  filterContainer: document.querySelector('[data-flow-tools]'),
   flows: [{
     id: 'open-profile',
-    group: '前往我的',
+    group: '个人中心',
     label: '点击「我的」',
     from: { screen: 'home', target: 'nav-profile' },
     to: { screen: 'profile', target: 'profile-heading' }
   }, {
     id: 'back-feed',
-    group: '返回推荐',
+    group: '个人中心',
     label: '返回首页',
     from: { screen: 'profile', target: 'nav-home' },
     to: { screen: 'home', target: 'feed-heading' }
@@ -211,12 +216,12 @@ const flowLayer = PrototypeFlows.mount({
 flowLayer.setView(state.view);
 ```
 
-- Give related flows the same optional `group` string in product language. The bar requires `filterContainer` and at least two distinct nonempty names after trimming. It starts with **全部** and lists groups in first-seen order. The product summary includes every route and prefixes grouped routes with their business names.
-- Call `flowLayer.setView(view)` at startup and on view changes. Only `'canvas'` shows the bar. Play preserves the selection. Keep the bar clear of the directory, style overview, drawers and `--review-panel-bottom`. Allow horizontal scrolling for long lists and leave the global toolbar on one line.
-- A button click or `flowLayer.setFilter(name)` keeps matching lines and labels interactive and dims the rest, including ungrouped routes. Dimmed routes cannot receive clicks or keyboard activation. Keep all routes in track layout. `getFilter()` returns the selected name or `null` for **全部**. Use `setFilter(null)` to reset. An unknown name also resets the filter.
+- Give related flows the same optional `group` in product language. Match the directory section's `flowGroup` or title. The product summary includes every route, regardless of the current filter.
+- Call `flowLayer.setView(view)` at startup and on view changes. Use `setFilter(name)` to keep matching lines and labels interactive and dim the rest in place. `setFilter(null)` or an unknown name restores all routes. Dimmed routes cannot receive clicks or keyboard activation. Keep all routes in track layout.
+- When upgrading, remove the standalone flow bar, its `filterContainer` binding and any extra space reserved for it. **全览 (Fit)** clears the filter and frames the entire canvas. Omit a separate **全部 (All)** control.
 - Use real target identifiers wherever possible. A screen boundary is the fallback when a visible screen lacks that target in the current scenario. Connections between hidden screens are omitted.
-- `bounds` encloses both endpoints in untransformed stage coordinates, with `left`, `top`, `right`, `bottom`, `width` and `height`. In `fitCanvasToBounds`, fit that rectangle inside the unobstructed canvas area with padding, accounting for an open review drawer, then aim the camera at its center. Return a promise if localization needs to wait for layout or camera animation. The component highlights both endpoints after the camera moves. Fit-to-bounds may temporarily zoom below the manual zoom range to show both endpoints.
-- Call `flowLayer.refresh()` after screens, scenarios, view modes or layout change. Leave scroll refreshes to the component, which batches affected routes by screen. Call `flowLayer.highlight(flowId)` when a product control triggers that transition. A dimmed route stays dimmed and clears the previous highlight. Exclude `#flow-svg` and `[data-flow-tools]` from canvas gesture capture.
+- Connector `bounds` enclose both endpoints in untransformed stage coordinates. Fit using `left`, `top`, `width` and `height`, which are also available for sections. In `fitCanvasToBounds`, fit that rectangle inside the unobstructed canvas area with padding, accounting for an open review drawer, then aim the camera at its center. Return a promise if localization needs to wait for layout or camera animation. The component highlights both endpoints after the camera moves.
+- Call `flowLayer.refresh()` after screens, scenarios, view modes or layout change. Leave scroll refreshes to the component, which batches affected routes by screen. Call `flowLayer.highlight(flowId)` when a product control triggers that transition. A dimmed route stays dimmed and clears the previous highlight. Exclude `#flow-svg` from canvas gesture capture.
 - Verify reciprocal lines stay clear of screen content and each other. Move a trigger away from the card center, change zoom and switch scenarios. Activating the line still locates the exact trigger and destination.
 
 ### Wire the Style Overview into the HTML（接入视觉概览）
@@ -226,9 +231,23 @@ flowLayer.setView(state.view);
 
 ### Wire Canvas Sections and the Directory（接入画布分组与页面目录）
 
-- Inline [canvas-nav.css](assets/canvas-nav.css) and [canvas-nav.js](assets/canvas-nav.js). Call `PrototypeCanvasNav.mount({ stage, container, groups, locate, locateGroup })`. Put `container` outside the pan surface. Each group has `title` and `pages`, and each page has `screen` (its `data-screen-id`), `title` and `frame` (the positioned screen wrapper directly inside the stage).
-- Call `refresh(view, screen)` after applying initial visibility, switching views or changing the active Play screen. The section frames sit behind the screens, allow pointer events through, and hide in Play. Include the visible stage children marked `data-canvas-fit` in Fit. Mark the visual overview the same way to cover its full extent.
-- Implement `locate(screen)` with smooth canvas focus or Play navigation. The optional `locateGroup(bounds)` focuses a whole section in Canvas. The bounds use untransformed stage coordinates. The directory closes on selection, outside click or Escape and clears a floating host footer using `--review-panel-bottom`.
+Inline [canvas-nav.css](assets/canvas-nav.css) and [canvas-nav.js](assets/canvas-nav.js). Build the directory and the Play picker from the same ordered `canvasGroups`. Each section has `title` and `pages`. Each page has a unique `screen` (its `data-screen-id`), `title` and `frame` (the positioned wrapper directly inside the stage). Related sections can share a `flowGroup` for a single parent heading. Use `shortTitle` to shorten a nested heading while keeping its full title on the canvas.
+
+```js
+const directory = PrototypeCanvasNav.mount({
+  stage, container: document.querySelector('#directory'), groups: canvasGroups, locate,
+  locateGroup(bounds, group) {
+    flowLayer.setFilter(group.flowGroup || group.title);
+    if (!group.pages.some(page => page.screen === state.screen)) state.screen = group.pages[0].screen;
+    updateToolbar();
+    return fitCanvasToBounds(bounds);
+  }
+});
+```
+
+- In `updateToolbar()`, call `directory.refresh(state.view, state.screen, flowLayer.getFilter())` after initial layout and on view, page or filter changes. This switches visibility between the directory and `[data-play-pages]`. Keep the zoom controls visible only in Canvas.
+- Group clicks fit all member frames, including pages without connectors. Repeated clicks refocus after panning. A page click calls `locate(screen)` for that one page. Clear a stale filter when navigating outside its group. Fit resets the filter with `flowLayer.setFilter(null)`, updates the directory, and includes visible `data-canvas-fit` children and the visual overview.
+- Populate `#page-picker` once, using an optgroup per section. Wire selection, previous and next to the same page navigation, disabling the buttons at the ends. Update the selected option when product actions change pages. Check that switching modes closes an open directory, keeps the current page, and leaves exactly one page navigator visible at every width.
 
 ### Wire the Play Viewport Switcher（接入 Play 多机型与断点预览）
 

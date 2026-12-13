@@ -19,7 +19,7 @@ window.PrototypeCanvasNav = (() => {
     return { left, top, width: right - left, height: bottom - top };
   }
 
-  function mount({ stage, container, groups, locate, locateGroup }) {
+  function mount({ stage, container, groups, locate, locateGroup, playPages = document.querySelector('[data-play-pages]') }) {
     const bind = window.PrototypePreferences?.bind ?? ((node, zh, en, attr) => {
       if (attr) node.setAttribute(attr, zh);
       else node.textContent = zh;
@@ -35,7 +35,33 @@ window.PrototypeCanvasNav = (() => {
     container.classList.add('icn-directory');
     container.append(toggle, panel);
 
-    const entries = groups.map(({ title, pages }) => {
+    // Keep the individual frames on the canvas. A shared flow can span several sections.
+    const families = new Map();
+    for (const group of groups) {
+      if (!group.flowGroup) continue;
+      if (!families.has(group.flowGroup)) families.set(group.flowGroup, []);
+      families.get(group.flowGroup).push(group);
+    }
+    function heading(title, group, nested = false) {
+      const node = document.createElement(nested ? 'h4' : 'h3');
+      if (locateGroup) {
+        const buttonNode = button(title, 'icn-group', () => {
+          const bounds = sectionBounds(group.pages);
+          setOpen(false, true);
+          if (bounds) locateGroup(bounds, group);
+        });
+        buttonNode.dataset.flowGroup = group.flowGroup || group.title;
+        node.append(buttonNode);
+      } else {
+        const label = document.createElement('span');
+        label.textContent = title;
+        node.append(label);
+      }
+      return node;
+    }
+
+    const entries = groups.map(group => {
+      const { title, pages, flowGroup } = group;
       const frame = document.createElement('div');
       frame.className = 'icn-section';
       frame.dataset.canvasFit = '';
@@ -45,15 +71,14 @@ window.PrototypeCanvasNav = (() => {
       frame.append(caption);
       stage.prepend(frame);
 
-      const heading = document.createElement('h3');
-      const label = document.createElement('span');
-      label.textContent = title;
-      const focusGroup = button(title, 'icn-group', () => {
-        const bounds = sectionBounds(pages);
-        setOpen(false, true);
-        if (bounds) locateGroup(bounds);
-      });
-      heading.append(label, focusGroup);
+      const section = document.createElement('section');
+      const family = families.get(flowGroup);
+      const nested = family?.length > 1;
+      if (nested && family[0] === group) {
+        section.append(heading(flowGroup, { title: flowGroup, flowGroup, pages: family.flatMap(part => part.pages) }));
+      }
+      const sectionTitle = nested ? group.shortTitle || title : title;
+      section.append(heading(sectionTitle, group, nested));
       const rows = pages.map(page => {
         const row = button(page.title, 'icn-page', () => {
           setOpen(false, true);
@@ -61,40 +86,46 @@ window.PrototypeCanvasNav = (() => {
         });
         return { screen: page.screen, row };
       });
-      const section = document.createElement('section');
-      section.append(heading, ...rows.map(({ row }) => row));
+      section.append(...rows.map(({ row }) => row));
       panel.append(section);
-      return { pages, frame, label, focusGroup, rows };
+      return { pages, frame, rows };
     });
 
     function setOpen(open, restoreFocus = false) {
       panel.hidden = !open;
       toggle.setAttribute('aria-expanded', String(open));
-      if (open) (panel.querySelector('[aria-current="page"]') || panel.querySelector('.icn-page'))?.focus({ preventScroll: true });
+      if (open) {
+        const target = panel.querySelector('[aria-current="page"]') || panel.querySelector('.icn-page');
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: 'center', inline: 'nearest' });
+      }
       if (restoreFocus) toggle.focus({ preventScroll: true });
     }
 
     function layoutSections() {
       // Measure every group before changing any frame or menu layout.
       const sections = view === 'canvas' ? entries.map(({ pages }) => sectionBounds(pages)) : [];
-      for (const [index, { frame, label, focusGroup }] of entries.entries()) {
+      for (const [index, { frame }] of entries.entries()) {
         const bounds = sections[index];
         frame.hidden = !bounds;
-        focusGroup.hidden = !bounds || !locateGroup;
-        label.hidden = !focusGroup.hidden;
         if (!bounds) continue;
         for (const [key, value] of Object.entries(bounds)) frame.style[key] = value + 'px';
       }
     }
 
-    function refresh(nextView, screen) {
-      if (view !== nextView && !panel.hidden) setOpen(false, panel.contains(document.activeElement));
+    function refresh(nextView, screen, filter = null) {
+      if (view !== nextView && !panel.hidden) setOpen(false);
       const layoutChanged = view !== nextView || nextView === 'canvas';
       view = nextView;
+      container.hidden = view !== 'canvas';
+      if (playPages) playPages.hidden = view !== 'play';
       if (layoutChanged) layoutSections();
+      for (const heading of panel.querySelectorAll('h3 .icn-group')) {
+        heading.setAttribute('aria-pressed', String(heading.dataset.flowGroup === filter));
+      }
       for (const { rows } of entries) {
         for (const { screen: id, row } of rows) {
-          if (view === 'play' && id === screen) row.setAttribute('aria-current', 'page');
+          if (id === screen) row.setAttribute('aria-current', 'page');
           else row.removeAttribute('aria-current');
         }
       }
@@ -115,9 +146,9 @@ window.PrototypeCanvasNav = (() => {
       for (const page of group.pages) observer.observe(page.frame);
     }
     setOpen(false);
-    layoutSections();
+    refresh(view);
     return { refresh };
   }
 
-  return { mount };
+  return { mount, sectionBounds };
 })();

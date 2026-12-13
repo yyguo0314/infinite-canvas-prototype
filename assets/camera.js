@@ -8,7 +8,7 @@ window.PrototypeCamera = (() => {
     surface.classList.add('ic-pan');
     stage.classList.add('ic-stage');
 
-    let x = 0, y = 0, scale = 1, minimum = .35, fitMinimum = .35;
+    let x = 0, y = 0, scale = 1;
     let play = false, frame = 0, idle, drag, box, transition;
     const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
     function paint() {
@@ -16,11 +16,13 @@ window.PrototypeCamera = (() => {
       if (play) return;
       const pitch = Math.max(12, 22 * scale);
       grid.style.transform = `translate3d(${x % pitch}px,${y % pitch}px,0) scale(${pitch / 12})`;
-      const label = Math.round(scale * 100) + '%';
+      const percent = scale * 100;
+      const label = (percent < 10 ? Number(percent.toPrecision(2)) : Math.round(percent)) + '%';
       if (zoomLabel && zoomLabel.textContent !== label) zoomLabel.textContent = label;
     }
 
     const displayedPose = () => new DOMMatrixReadOnly(getComputedStyle(stage).transform);
+    const currentScale = () => transition ? displayedPose().a : scale;
     function interrupt() {
       if (!transition) return;
       // The destination is already in the inline style. Start at the *visible* pose.
@@ -28,7 +30,6 @@ window.PrototypeCamera = (() => {
       x = matrix.e;
       y = matrix.f;
       scale = matrix.a;
-      minimum = Math.min(minimum, scale);
       transition.cancel();
       transition = null;
       paint();
@@ -60,19 +61,13 @@ window.PrototypeCamera = (() => {
       interrupt();
     }
 
-    // The host knows the bounds, padding and space reserved for its tools.
-    // Keep this separate from the temporary scale of a page or connector.
-    function setFitScale(value) {
-      if (!Number.isFinite(value) || value <= 0) return;
-      fitMinimum = Math.min(.35, value);
-      minimum = Math.min(fitMinimum, scale);
-    }
+    // Older hosts still call this during layout. Fit no longer limits manual zoom.
+    function setFitScale() {}
 
     function moveTo(pose, smooth = false) {
       cancelInput();
       const from = stage.style.transform;
       ({ x, y, scale } = pose);
-      minimum = Math.min(fitMinimum, scale);
       paint();
       if (!smooth || play || reduceMotion.matches || from === stage.style.transform) return;
       const animation = transition = stage.animate(
@@ -85,9 +80,9 @@ window.PrototypeCamera = (() => {
     }
 
     function zoomTo(next, px = viewport.clientWidth / 2, py = viewport.clientHeight / 2) {
-      if (play) return;
+      if (play || !Number.isFinite(next) || next <= 0) return;
       interrupt();
-      const value = Math.max(minimum, Math.min(1.5, next));
+      const value = Math.min(1.5, next);
       if (value === scale) return;
       const ratio = value / scale;
       x = px - (px - x) * ratio;
@@ -97,8 +92,11 @@ window.PrototypeCamera = (() => {
     }
     function wheel(event) {
       if (event.defaultPrevented || !event.deltaY) return;
-      const overScreen = event.target.closest('[data-screen-id]');
-      if (event.target !== surface && !(overScreen && (event.ctrlKey || event.metaKey))) return;
+      // At thumbnail size the page under the cursor should not consume the wheel.
+      if (event.target !== surface) {
+        if (!stage.contains(event.target)) return;
+        if (!event.ctrlKey && !event.metaKey && currentScale() >= .29) return;
+      }
       event.preventDefault();
       interrupt();
       box ||= viewport.getBoundingClientRect();
@@ -108,7 +106,8 @@ window.PrototypeCamera = (() => {
     const clearBox = () => { box = null; };
     new ResizeObserver(clearBox).observe(viewport);
     window.addEventListener('scroll', clearBox, { passive: true, capture: true });
-    viewport.addEventListener('wheel', wheel, { passive: false });
+    const wheelOptions = { passive: false, capture: true };
+    viewport.addEventListener('wheel', wheel, wheelOptions);
     surface.addEventListener('pointerdown', event => {
       if (play || drag || event.button !== 0 || !event.isPrimary) return;
       interrupt();
@@ -145,8 +144,8 @@ window.PrototypeCamera = (() => {
       }
       play = view === 'play';
       surface.hidden = play;
-      if (play) viewport.removeEventListener('wheel', wheel);
-      else viewport.addEventListener('wheel', wheel, { passive: false });
+      if (play) viewport.removeEventListener('wheel', wheel, wheelOptions);
+      else viewport.addEventListener('wheel', wheel, wheelOptions);
       layout();
       for (const node of ports) {
         const saved = scroll.get(node);
@@ -157,7 +156,7 @@ window.PrototypeCamera = (() => {
       }
     }
     paint();
-    return { moveTo, zoomTo, setFitScale, setView, get scale() { return transition ? displayedPose().a : scale; } };
+    return { moveTo, zoomTo, setFitScale, setView, get scale() { return currentScale(); } };
   }
   return { mount };
 })();

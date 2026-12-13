@@ -28,12 +28,13 @@
 
 ## Features
 
-New prototypes open in Play. The top bar keeps **Canvas**, **Play**, **Edit** and **Annotate** in view. Open **⋯** for Notes, Specs and Changes. In Play, this menu also offers viewport sizes and a guided walkthrough.
+New prototypes open in Play. The top bar keeps **Infinite Canvas**, **Play**, **Edit** and **Annotate** in view. Open **⋯** for Notes, Specs and Changes. In Play, this menu also offers viewport sizes and a guided walkthrough.
 
-- **Infinite Canvas** — Pan and zoom on a dot grid, browse grouped screens in the floating **Page Directory**, and collapse the **Style Overview** card. Use the **Flow Filter** to focus on one business flow. Other connectors fade in place. Click a line or label to highlight both endpoints.
+- **Infinite Canvas** — Use **Fit** to see all pages, then keep zooming out if needed. Below 29%, scrolling over a screen zooms the canvas. At 29% or above it scrolls the screen. Hold Ctrl or ⌘ to zoom over a screen at any scale.
+- **Page Directory** — In Infinite Canvas, open **Pages** in the top bar. Select a group to frame its pages and dim unrelated connectors, or choose an individual page to focus it. **Fit** clears the filter and restores the overview. Click a line or label to highlight both endpoints.
 - **Theme and language** — Open Settings at the top right in Canvas or Play. Choose Light, Dark or System and Simplified Chinese, English or System. Both settings start on System and are saved independently. The first supported browser language wins, with English as the fallback. Product designs, authored text and notes stay intact.
 - **Interactive Play Mode** — Switch between Canvas and Play without losing the active screen, scroll position, form drafts or product state during the session. Change the viewport size to compare text wrapping and control spacing at different phone sizes or web breakpoints. Click a static area to highlight available controls.
-- **Scenario Switcher** — Use the dropdown next to the Play page picker to switch between **Normal**, **Empty**, **Loading**, retryable **Error** and product-specific scenarios.
+- **Play navigation** — Use the bottom page picker or the previous and next buttons to change screens. The adjacent scenario dropdown offers **Normal**, **Empty**, **Loading**, retryable **Error** and product-specific scenarios.
 - **Mutually exclusive review modes**
   - **Edit (`E`)** — Edit text in place. Changes are logged and reapplied when screens render again.
   - **Annotate (`A`)** — Attach notes to elements. Note badges appear only while annotating or viewing Notes. **Copy for AI** exports open notes with stable IDs, targets, original feedback and the direct text edit log.

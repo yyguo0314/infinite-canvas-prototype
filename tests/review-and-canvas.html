@@ -7,6 +7,7 @@
 <script src="../assets/preferences.js"></script>
 <link rel="stylesheet" href="../assets/preferences.css">
 <link rel="stylesheet" href="../assets/camera.css">
+<link rel="stylesheet" href="../assets/canvas-nav.css">
 <link rel="stylesheet" href="../assets/preview-hints.css">
 <link rel="stylesheet" href="../assets/review.css">
 <link rel="stylesheet" href="../assets/specs.css">
@@ -23,7 +24,8 @@
 </style>
 <header class="ic-pref-bar">
   <div>
-    <button data-view-button="canvas">Canvas</button>
+    <div id="directory" hidden></div>
+    <button data-view-button="canvas" data-ui-en="Infinite Canvas">无限画布</button>
     <button data-view-button="play">Play</button>
     <div data-review-tools></div>
   </div>
@@ -43,8 +45,11 @@
     <section data-screen-id="c"><button data-proto-el="back">Back</button></section>
   </div>
 </main>
+<div data-play-pages hidden><select aria-label="Screen"></select></div>
+<div id="zoom"><span id="percent"></span><button id="fit">Fit</button></div>
 <output>Running</output>
 <script src="../assets/camera.js"></script>
+<script src="../assets/canvas-nav.js"></script>
 <script src="../assets/preview-hints.js"></script>
 <script src="../assets/review.js"></script>
 <script src="../assets/specs.js"></script>
@@ -58,7 +63,7 @@ const report = text => { document.title = $('output').textContent = text; };
 
 async function run() {
   const stage = $('#stage'), viewport = $('#viewport'), surface = $('#pan');
-  const camera = PrototypeCamera.mount({ viewport, stage, surface });
+  const camera = PrototypeCamera.mount({ viewport, stage, surface, zoomLabel: $('#percent') });
   const locate = () => {};
   PrototypePreferences.mount();
   const review = PrototypeReview.mount({ locate });
@@ -71,12 +76,46 @@ async function run() {
     { screen: 'a', target: 'save', kind: 'changed', title: 'Save', summary: 'New label' }
   ] });
   const a = { screen: 'a', target: 'save' }, c = { screen: 'c', target: 'back' };
-  const flows = PrototypeFlows.mount({ stage, svg: $('#stage svg'), locate, flows: [
-    { id: 'out', label: 'Save', from: a, to: c }, { id: 'back', label: 'Back', from: c, to: a }
-  ] });
+  const pages = [...stage.querySelectorAll('section')].map(frame => ({
+    frame, screen: frame.dataset.screenId, title: frame.dataset.screenId.toUpperCase()
+  }));
+  const picker = $('[data-play-pages] select');
+  for (const page of pages) picker.add(new Option(page.title, page.screen));
+  const visits = [];
+  const flows = PrototypeFlows.mount({
+    stage, svg: $('#stage svg'), locate,
+    flows: [
+      { id: 'out', group: 'Outbound', label: 'Save', from: a, to: c },
+      { id: 'back', group: 'Return', label: 'Back', from: c, to: a }
+    ]
+  });
+  const directory = PrototypeCanvasNav.mount({
+    stage, container: $('#directory'),
+    groups: [
+      { title: 'First', flowGroup: 'Outbound', pages: [pages[0]] },
+      { title: 'Second', flowGroup: 'Outbound', pages: [pages[1]] },
+      { title: 'Return', pages: [pages[2]] }
+    ],
+    locate(screen) {
+      picker.value = screen;
+      flows.setFilter(null);
+      directory.refresh('canvas', screen);
+    },
+    locateGroup(bounds, group) {
+      flows.setFilter(group.flowGroup || group.title);
+      visits.push({ group, bounds });
+      directory.refresh('canvas', picker.value, flows.getFilter());
+    }
+  });
+  $('#fit').onclick = () => {
+    flows.setFilter(null);
+    directory.refresh('canvas', picker.value);
+  };
   function switchView(view) {
     camera.setView(view, () => {
       viewport.dataset.view = view;
+      $('#zoom').hidden = view !== 'canvas';
+      directory.refresh(view, picker.value, flows.getFilter());
       camera.moveTo({ x: 10, y: 70, scale: 1 });
     });
     flows.setView(view);
@@ -87,6 +126,7 @@ async function run() {
   }
 
   switchView('play');
+  check(!$('#directory').offsetWidth && picker.offsetWidth && !$('#zoom').offsetWidth, 'Play navigation');
   // Simulate an incoming note without persisting anything in the browser.
   const note = { ...a, kind: 'create', id: 'test', time: 1, text: 'Move', selector: 'a > save', x: .5, y: .5 };
   window.dispatchEvent(new StorageEvent('storage', {
@@ -143,23 +183,59 @@ async function run() {
   const paths = [...document.querySelectorAll('.icf-flow-line')];
   const centers = paths.map(path => path.getPointAtLength(path.getTotalLength() / 2).y);
   check(centers.some(y => y < 0) && centers.some(y => y > 180), 'Reciprocal paths cross the middle screen');
-  const wheel = () => new WheelEvent('wheel', { deltaY: -12, bubbles: true, cancelable: true });
-  check(scroller.dispatchEvent(wheel()), 'Screen scroll intercepted');
-  camera.setFitScale(.06);
-  camera.zoomTo(.01);
-  check(camera.scale === .06, 'Manual zoom before Fit');
-  camera.moveTo({ x: 0, y: 0, scale: 1 });
-  surface.dispatchEvent(new WheelEvent('wheel', { deltaY: 3000, bubbles: true, cancelable: true }));
-  check(camera.scale === .06, 'Page navigation reset the overview minimum');
+  const open = () => $('.icn-toggle').click();
+  check($('#directory').offsetWidth && !picker.offsetWidth && !$('.icf-filter'), 'Duplicate navigation');
+  const [outbound, back] = document.querySelectorAll('.icn-panel h3 button');
+  check(document.querySelectorAll('.icn-page').length === pages.length, 'Duplicate pages');
+  open();
+  outbound.click();
+  check(flows.getFilter() === 'Outbound' && $('[data-flow-id="back"]').classList.contains('is-dimmed'), 'Filter');
+  check(visits[0].group.pages.length === 2 && visits[0].bounds.width > 490, 'Missing unconnected page');
+  check($('.icn-panel').hidden && outbound.getAttribute('aria-pressed') === 'true', 'Active group');
+  open();
+  outbound.click();
+  check(visits.length === 2, 'Repeated group did not refocus');
+  open();
+  $('.icn-panel h4 button').click();
+  check(visits[2].bounds.width < visits[0].bounds.width && flows.getFilter() === 'Outbound', 'Section bounds');
+  open();
+  back.click();
+  check(flows.getFilter() === 'Return' && $('[data-flow-id="out"]').getAttribute('tabindex') === '-1', 'Switch group');
+  $('#fit').click();
+  check(!$('.icn-group[aria-pressed="true"]') && !$('.is-dimmed'), 'Fit left a stale filter');
+  open();
+  document.querySelectorAll('.icn-page')[1].click();
+  check(picker.value === 'b' && $('.icn-page[aria-current]').textContent === 'B', 'Directory page');
+  open();
   switchView('play');
+  check($('.icn-panel').hidden && $('#directory').hidden && !picker.parentElement.hidden, 'Open directory in Play');
+  switchView('canvas');
+
+  const wheel = (deltaY = -12, ctrlKey = false) =>
+    new WheelEvent('wheel', { deltaY, ctrlKey, bubbles: true, cancelable: true });
+  check(scroller.dispatchEvent(wheel()), 'Screen scroll intercepted');
+  check(!scroller.dispatchEvent(wheel(-12, true)), 'Modified wheel ignored');
+  // A legacy host may continue reporting its overview scale on every layout.
+  camera.setFitScale(.06);
+  camera.moveTo({ x: 0, y: 0, scale: .06 });
+  check(!scroller.dispatchEvent(wheel(100)) && camera.scale < .06, 'Thumbnail wheel did not zoom out');
+  check(!scroller.dispatchEvent(wheel(-200)) && camera.scale > .06, 'Thumbnail wheel did not zoom in');
+  camera.zoomTo(.0002);
+  await tick();
+  check(camera.scale === .0002 && $('#percent').textContent === '0.02%', 'Sub-percent zoom');
+  camera.zoomTo(.001);
+  camera.zoomTo(0);
+  check(camera.scale === .001, 'Invalid scale');
+  switchView('play');
+  camera.moveTo({ x: 0, y: 0, scale: .06 });
+  check(scroller.dispatchEvent(wheel()) && camera.scale === .06, 'Play intercepted wheel at small size');
   switchView('canvas');
   camera.setFitScale(.09);
-  camera.zoomTo(.01);
-  check(camera.scale === .09, 'Resized overview minimum');
-  camera.setFitScale(.8);
+  surface.dispatchEvent(wheel(3000));
+  check(camera.scale > 0 && camera.scale < .01, 'Zoom stopped at overview after navigation');
+  camera.zoomTo(.29);
+  check(scroller.dispatchEvent(wheel()), 'Normal screen scroll intercepted');
   camera.moveTo({ x: 0, y: 0, scale: .2 });
-  camera.zoomTo(.15);
-  check(camera.scale === .2, 'Fit minimum');
   for (let i = 0; i < 8; i++) surface.dispatchEvent(wheel());
   await tick();
   check(Math.abs(camera.scale - .2 * Math.exp(8 * 12 * .0017)) < 1e-6, 'Lost wheel input');
@@ -171,7 +247,7 @@ async function run() {
   // A file opened directly may put every visible element in a fixed viewport.
   document.body.style.cssText = 'height:0;overflow:hidden';
   viewport.style.cssText = 'position:fixed;inset:0';
-  const scope = $('section'), save = $('[data-proto-el="save"]');
+  const scope = $('#stage section'), save = $('[data-proto-el="save"]');
   const disabled = document.createElement('button');
   disabled.disabled = true;
   disabled.textContent = 'Disabled';
