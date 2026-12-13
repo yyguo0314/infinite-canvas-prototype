@@ -217,24 +217,40 @@ window.PrototypeSpecs = (() => {
     tools.insertBefore(toggle, tools.querySelector(more ? '.icc-toggle' : '.icc-toggle, [data-review-drawer]'));
 
     const rules = [];
+    const byScreen = new Map();
     const ruleGroups = [];
     for (const group of groups) {
       const first = rules.length;
-      const section = element('section');
-      section.append(element('h3', group.title));
+      const id = String(group.screen);
+      if (!byScreen.has(id)) byScreen.set(id, []);
       for (const spec of group.rules) {
         const rule = { ...spec, screen: group.screen, number: rules.length + 1, pins: new Map() };
-        rule.row = button('', 'ics-rule', () => select(rule));
-        const copy = element('span', '', 'ics-rule-copy');
-        copy.append(element('strong', rule.title), element('span', rule.description), element('small', rule.boundary));
-        rule.row.append(element('span', String(rule.number), 'ics-number'), copy);
-        section.append(rule.row);
         rules.push(rule);
+        byScreen.get(id).push(rule);
       }
-      list.append(section);
-      if (summary) ruleGroups.push({ title: group.title, rules: rules.slice(first) });
+      ruleGroups.push({ title: group.title, rules: rules.slice(first) });
     }
-    const showRules = summary ? mountSummary(panel, list, () => formatSummary(summary, ruleGroups)) : null;
+
+    // Keep the panel available to hosts at mount. Build rows and localized
+    // Markdown once, before the first opening can trigger layout or focus.
+    let showRules, built = false;
+    function ensureContent() {
+      if (built) return;
+      for (const group of ruleGroups) {
+        const section = element('section');
+        section.append(element('h3', group.title));
+        for (const rule of group.rules) {
+          rule.row = button('', 'ics-rule', () => select(rule));
+          const copy = element('span', '', 'ics-rule-copy');
+          copy.append(element('strong', rule.title), element('span', rule.description), element('small', rule.boundary));
+          rule.row.append(element('span', String(rule.number), 'ics-number'), copy);
+          section.append(rule.row);
+        }
+        list.append(section);
+      }
+      if (summary) showRules = mountSummary(panel, list, () => formatSummary(summary, ruleGroups));
+      built = true;
+    }
 
     function clearSelection() {
       highlighted?.removeAttribute('data-ics-highlight');
@@ -250,7 +266,10 @@ window.PrototypeSpecs = (() => {
 
     function setActive(next) {
       if (active === next) return;
-      if (next) document.dispatchEvent(new CustomEvent(activationEvent, { detail: 'spec' }));
+      if (next) {
+        ensureContent();
+        document.dispatchEvent(new CustomEvent(activationEvent, { detail: 'spec' }));
+      }
       active = next;
       ++revision;
       root.toggleAttribute('data-ics-active', active);
@@ -259,6 +278,7 @@ window.PrototypeSpecs = (() => {
       panel.hidden = !active;
       if (!active) {
         clearSelection();
+        removePins();
         showRules?.();
       }
       onToggle?.(active);
@@ -279,7 +299,7 @@ window.PrototypeSpecs = (() => {
         if (!active || serial !== revision) return;
         highlighted = [...targets(rule)].find(node => {
           const screen = node.closest(screenSelector);
-          return anchor(node, screen, screen.getBoundingClientRect());
+          return screen.dataset.screenId === String(rule.screen) && anchor(node, screen, screen.getBoundingClientRect());
         });
         if (highlighted) {
           selection = rule;
@@ -295,38 +315,49 @@ window.PrototypeSpecs = (() => {
       status.hidden = false;
     }
 
-    function refresh() {
-      if (highlighted && (!highlighted.isConnected || !highlighted.getClientRects().length || highlighted.closest('[inert]'))) clearSelection();
-      // Keep geometry reads together. Inserting each pin before measuring the
-      // next screen forces a full layout per rule on a large canvas.
-      const placements = [], removed = [];
-      for (const rule of rules) {
-        const visible = new Set();
-        for (const target of active ? targets(rule) : []) {
-          const screen = target.closest(screenSelector);
-          const bounds = screen.getBoundingClientRect();
-          const point = anchor(target, screen, bounds);
-          if (!point) continue;
-          visible.add(target);
-          let pin = rule.pins.get(target);
-          if (!pin) {
-            pin = button(String(rule.number), 'ics-pin', event => {
-              event.stopPropagation();
-              select(rule, true);
-            });
-            const label = rule.number + ' · ' + rule.title;
-            bind(pin, '说明 ' + label, 'Spec ' + label, 'aria-label');
-            rule.pins.set(target, pin);
-          }
-          placements.push({ pin, screen, point, bounds });
-        }
-        for (const [target, pin] of rule.pins) {
-          if (visible.has(target)) continue;
-          removed.push(pin);
-          rule.pins.delete(target);
+    function removePins(visible) {
+      for (const { pins } of rules) {
+        for (const [target, pin] of pins) {
+          if (visible?.has(pin)) continue;
+          pin.remove();
+          pins.delete(target);
         }
       }
-      for (const pin of removed) pin.remove();
+    }
+
+    function refresh() {
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      if (!active) return;
+      if (highlighted && (!highlighted.isConnected || !highlighted.getClientRects().length || highlighted.closest('[inert]'))) clearSelection();
+      // Index the rules, not DOM nodes. Scenarios can replace an entire screen.
+      const placements = [], visible = new Set();
+      for (const screen of document.querySelectorAll(screenSelector)) {
+        const rows = byScreen.get(screen.dataset.screenId);
+        if (!rows) continue;
+        const bounds = screen.getBoundingClientRect();
+        if (!bounds.width || !bounds.height) continue;
+        for (const rule of rows) {
+          for (const target of screen.querySelectorAll('[data-proto-el="' + CSS.escape(rule.target) + '"]')) {
+            if (target.closest(screenSelector) !== screen) continue;
+            const point = anchor(target, screen, bounds);
+            if (!point) continue;
+            let pin = rule.pins.get(target);
+            if (!pin) {
+              pin = button(String(rule.number), 'ics-pin', event => {
+                event.stopPropagation();
+                select(rule, true);
+              });
+              const label = rule.number + ' · ' + rule.title;
+              bind(pin, '说明 ' + label, 'Spec ' + label, 'aria-label');
+              rule.pins.set(target, pin);
+            }
+            visible.add(pin);
+            placements.push({ pin, screen, point, bounds });
+          }
+        }
+      }
+      removePins(visible);
       for (const { pin, screen } of placements) {
         if (pin.parentElement !== screen) screen.append(pin);
       }
@@ -345,12 +376,9 @@ window.PrototypeSpecs = (() => {
       }
     }
 
-    function scheduleRefresh() {
-      if (!active || frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        refresh();
-      });
+    function scheduleRefresh(event) {
+      if (!active || frame || (event.type === 'scroll' && panel.contains(event.target))) return;
+      frame = requestAnimationFrame(refresh);
     }
 
     for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'submit']) {

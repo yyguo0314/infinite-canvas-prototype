@@ -28,7 +28,10 @@ window.PrototypeReview = (() => {
     if (!project || !tools) throw new Error('Review requires data-prototype-id and data-review-tools');
     const prefix = 'prototype-review/v1/' + encodeURIComponent(project) + '/';
     const events = new Map();
-    const pins = [];
+    const pins = new Map();
+    const notesByScreen = new Map();
+    const pinCache = new WeakMap();
+    const dirtyScreens = new Set();
     const labels = {
       create: ['新增', 'Added'], revise: ['修改描述', 'Revised'], resolve: ['解决', 'Resolved'],
       reopen: ['重开', 'Reopened'], remove: ['删除', 'Deleted'], edit: ['直接编辑', 'Direct edit'],
@@ -153,14 +156,15 @@ window.PrototypeReview = (() => {
       edits = new Map();
       for (const event of timeline) {
         if (event.kind === 'edit') {
-          const key = JSON.stringify([event.screen, event.target]);
           for (const change of event.changes) {
             if (change.type !== 'text') continue;
-            const patch = edits.get(key) || { values: new Set() };
+            if (!edits.has(event.screen)) edits.set(event.screen, new Map());
+            const screenEdits = edits.get(event.screen);
+            const patch = screenEdits.get(event.target) || { values: new Set() };
             patch.values.add(change.before);
             patch.values.add(change.after);
             patch.after = change.after;
-            edits.set(key, patch);
+            screenEdits.set(event.target, patch);
           }
         } else if (event.kind === 'create') {
           notes.set(event.id, { ...event, number: notes.size + 1, status: 'open', change: null });
@@ -181,6 +185,12 @@ window.PrototypeReview = (() => {
           if (event.kind === 'reopen') note.status = 'open';
           if (event.kind === 'remove') note.status = 'deleted';
         }
+      }
+      notesByScreen.clear();
+      for (const note of notes.values()) {
+        if (!unresolved(note)) continue;
+        if (!notesByScreen.has(note.screen)) notesByScreen.set(note.screen, []);
+        notesByScreen.get(note.screen).push(note);
       }
     }
 
@@ -204,9 +214,9 @@ window.PrototypeReview = (() => {
         getComputedStyle(target).visibility === 'visible' && target.checkVisibility?.({ checkOpacity: true }) !== false;
     }
 
-    function positionPin({ screen, target, note, pin }) {
-      if (!isVisible(target)) return pin.remove();
-      const bounds = screen.getBoundingClientRect(), rect = target.getBoundingClientRect();
+    function measurePin({ screen, target, note, pin }, bounds) {
+      if (!isVisible(target)) return;
+      const rect = target.getBoundingClientRect();
       let { left, right, top, bottom } = bounds;
       for (let parent = target.parentElement; parent && parent !== screen; parent = parent.parentElement) {
         const { overflowX, overflowY } = getComputedStyle(parent);
@@ -222,65 +232,121 @@ window.PrototypeReview = (() => {
         }
       }
       if (Math.min(right, rect.right) <= Math.max(left, rect.left) ||
-          Math.min(bottom, rect.bottom) <= Math.max(top, rect.top)) return pin.remove();
-      // Keep the entire pin inside the scrollport, even when only part of the target is visible.
-      if (!pin.isConnected) {
-        bind(pin, '编辑批注 ' + note.number, 'Edit note ' + note.number, 'aria-label');
+          Math.min(bottom, rect.bottom) <= Math.max(top, rect.top)) return;
+      return { screen, pin, bounds, left, top, right, bottom,
+        x: rect.left + rect.width * note.x, y: rect.top + rect.height * note.y };
+    }
+
+    // Read all target geometry before touching the DOM. Measure the attached
+    // badges together too: two- and three-digit numbers can have different widths.
+    function positionPins(screens, removed = []) {
+      const placements = [];
+      for (const screen of screens) {
+        const items = pins.get(screen);
+        if (!items) continue;
+        const bounds = screen.getBoundingClientRect();
+        for (const item of items) {
+          const point = measurePin(item, bounds);
+          if (point) placements.push(point);
+          else removed.push(item.pin);
+        }
+      }
+      for (const pin of removed) pin.remove();
+      for (const { screen, pin } of placements) {
+        if (pin.parentElement === screen) continue;
+        bind(pin, '编辑批注 ' + pin.textContent, 'Edit note ' + pin.textContent, 'aria-label');
         screen.append(pin);
       }
-      const scaleX = bounds.width / screen.offsetWidth, scaleY = bounds.height / screen.offsetHeight;
-      const x = clampPin(rect.left + rect.width * note.x, left, right, pin.offsetWidth * scaleX);
-      const y = clampPin(rect.top + rect.height * note.y, top, bottom, pin.offsetHeight * scaleY);
-      pin.style.left = (x - bounds.left) / scaleX - screen.clientLeft + screen.scrollLeft + 'px';
-      pin.style.top = (y - bounds.top) / scaleY - screen.clientTop + screen.scrollTop + 'px';
+      for (const point of placements) {
+        const { screen, pin, bounds, left, top, right, bottom } = point;
+        const scaleX = bounds.width / screen.offsetWidth, scaleY = bounds.height / screen.offsetHeight;
+        const x = clampPin(point.x, left, right, pin.offsetWidth * scaleX);
+        const y = clampPin(point.y, top, bottom, pin.offsetHeight * scaleY);
+        point.x = (x - bounds.left) / scaleX - screen.clientLeft + screen.scrollLeft;
+        point.y = (y - bounds.top) / scaleY - screen.clientTop + screen.scrollTop;
+      }
+      for (const { pin, x, y } of placements) {
+        pin.style.left = x + 'px';
+        pin.style.top = y + 'px';
+      }
     }
 
-    function schedulePins() {
-      if (!pins.length || pinFrame) return;
+    function schedulePins(event) {
+      if (!pins.size || (event.type === 'scroll' && panel.contains(event.target))) return;
+      const screen = event.type === 'scroll' && event.target.closest?.('[data-screen-id]');
+      dirtyScreens.add(screen || null);
+      if (pinFrame) return;
       pinFrame = requestAnimationFrame(() => {
         pinFrame = 0;
-        pins.forEach(positionPin);
+        positionPins(dirtyScreens.has(null) ? pins.keys() : dirtyScreens);
+        dirtyScreens.clear();
       });
     }
 
-    function renderScreens() {
-      if (!edits.size) return renderPins();
-      document.querySelectorAll('[data-screen-id] [data-editable]').forEach(node => {
-        if (node === active?.node) return;
-        const key = JSON.stringify([screenOf(node).dataset.screenId, node.dataset.editable]);
-        const patch = edits.get(key);
-        // An unrelated source revision can change the same label between prototype versions.
-        if (patch?.values.has(node.textContent) && node.textContent !== patch.after) {
-          node.textContent = patch.after;
+    function renderScreens(playScreen) {
+      if (!edits.size) return renderPins(playScreen);
+      const screens = playScreen ? [playScreen] : document.querySelectorAll('[data-screen-id]');
+      for (const screen of screens) {
+        const patches = edits.get(screen.dataset.screenId);
+        if (!patches) continue;
+        for (const node of screen.querySelectorAll('[data-editable]')) {
+          if (node === active?.node || screenOf(node) !== screen) continue;
+          const patch = patches.get(node.dataset.editable);
+          // An unrelated source revision can change the same label between prototype versions.
+          if (patch?.values.has(node.textContent) && node.textContent !== patch.after) {
+            node.textContent = patch.after;
+          }
         }
-      });
-      renderPins();
+      }
+      renderPins(playScreen);
     }
 
-    function renderPins() {
-      for (const { pin } of pins) pin.remove();
-      pins.length = 0;
-      if (!notes.size || (mode !== 'note' && panel.hidden)) return;
-      // In Play only the active screen needs pins, even with a long history.
-      const visibleScreens = new Set();
-      for (const screen of document.querySelectorAll('[data-screen-id]')) {
-        if (screen.getClientRects().length) visibleScreens.add(screen.dataset.screenId);
+    // Revisions replace the note object, and scenarios can replace the target.
+    // A button's click handler is reusable only while both identities match.
+    function pinFor(note, target) {
+      if (!pinCache.has(note)) pinCache.set(note, new WeakMap());
+      const cache = pinCache.get(note);
+      if (!cache.has(target)) {
+        const pin = button(String(note.number), e => {
+          e.stopPropagation();
+          compose(target, note);
+        });
+        pin.addEventListener('pointerdown', e => e.stopPropagation());
+        pin.addEventListener('mousedown', e => e.stopPropagation());
+        pin.className = 'icr-pin';
+        pin.dataset.note = note.id;
+        cache.set(target, pin);
       }
-      for (const note of notes.values()) {
-        if (!unresolved(note) || !visibleScreens.has(note.screen)) continue;
-        for (const target of targets(note.screen, 'data-proto-el', note.target)) {
-          const pin = button(String(note.number), e => {
-            e.stopPropagation();
-            compose(target, note);
-          });
-          pin.addEventListener('pointerdown', e => e.stopPropagation());
-          pin.addEventListener('mousedown', e => e.stopPropagation());
-          pin.className = 'icr-pin';
-          pin.dataset.note = note.id;
-          pins.push({ screen: screenOf(target), target, note, pin });
+      return cache.get(target);
+    }
+
+    function renderPins(playScreen) {
+      const show = notesByScreen.size && (mode === 'note' || !panel.hidden);
+      if (!show && !pins.size) return;
+      if (pinFrame) cancelAnimationFrame(pinFrame);
+      pinFrame = 0;
+      dirtyScreens.clear();
+      const previous = new Set();
+      for (const items of pins.values()) for (const { pin } of items) previous.add(pin);
+      pins.clear();
+      if (show) {
+        const screens = playScreen ? [playScreen] : document.querySelectorAll('[data-screen-id]');
+        for (const screen of screens) {
+          const group = notesByScreen.get(screen.dataset.screenId);
+          if (!group || !screen.getClientRects().length) continue;
+          const items = [];
+          for (const note of group) {
+            for (const target of screen.querySelectorAll('[data-proto-el="' + CSS.escape(note.target) + '"]')) {
+              if (screenOf(target) !== screen) continue;
+              const pin = pinFor(note, target);
+              previous.delete(pin);
+              items.push({ screen, target, note, pin });
+            }
+          }
+          if (items.length) pins.set(screen, items);
         }
       }
-      pins.forEach(positionPin);
+      positionPins(pins.keys(), [...previous]);
     }
 
     function historyLine(event, translate = t) {
@@ -485,15 +551,18 @@ window.PrototypeReview = (() => {
       (pin || target).animate([{ outline: '4px solid #4f46e5' }, { outline: '0 solid transparent' }], 900);
     }
 
-    function refresh() {
+    function refresh(options) {
       if (active?.kind === 'edit' && !active.node.isConnected) finish(true);
-      // Screen layout can change many times while the open history stays the same.
+      // Page selection can replay just the visible screen. New events and
+      // unscoped refreshes must still update every copy, including hidden ones.
+      let playScreen = options?.playScreen;
       if (journalChanged) {
+        playScreen = null;
         journalChanged = false;
         projectEvents();
         renderPanel();
       }
-      renderScreens();
+      renderScreens(playScreen);
     }
 
     function toggleDrawer() {
@@ -602,6 +671,7 @@ window.PrototypeReview = (() => {
       mode = mode === next ? '' : next;
       if (panel.hidden === openDrawer) {
         panel.hidden = !openDrawer;
+        document.documentElement.toggleAttribute('data-icr-drawer', openDrawer);
         renderPanel();
       }
       document.documentElement.dataset.icrMode = mode;
@@ -662,7 +732,7 @@ window.PrototypeReview = (() => {
 
     for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click', 'dblclick']) {
       document.addEventListener(type, e => {
-        if (e.target.closest(chrome)) return;
+        if ((!mode && !active) || e.target.closest(chrome)) return;
         const target = pick(e.target);
         if (type === 'pointerdown' && active && active.node !== target) finish(true);
         if (!target && !(mode && screenOf(e.target))) return;

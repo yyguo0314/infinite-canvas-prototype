@@ -14,9 +14,9 @@
 }
 .icw-button:disabled { opacity: .46; cursor: default; }
 .icw-button:focus-visible { outline: 2px solid var(--walkthrough-accent, #7954bb); outline-offset: 2px; }
-.icw-panel[hidden], .icw-toggle[hidden],
-:is([data-icr-mode="edit"], [data-icr-mode="note"], [data-ics-active], [data-icc-active]) .icw-toggle,
-body:has([data-review-drawer][aria-expanded="true"]) .icw-toggle { display: none; }
+.icw-panel[hidden], .icw-toggle[hidden] { display: none; }
+/* Override the More menu's display rule while a review tool owns the screen. */
+:root:is([data-icr-mode="edit"], [data-icr-mode="note"], [data-icr-drawer], [data-ics-active], [data-icc-active]) button.icw-toggle { display: none; }
 .icw-panel {
   position: fixed;
   z-index: 9;
