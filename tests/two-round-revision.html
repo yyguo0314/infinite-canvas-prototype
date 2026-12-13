@@ -1,0 +1,267 @@
+<!doctype html>
+<!-- Open directly. Three reloads keep the same file, tab and review journal.
+     Reload after PASS or FAIL to start a fresh run of this fixture only. -->
+<html lang="zh-CN" data-prototype-id="two-round-revision-test">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Running</title>
+<script src="../assets/preferences.js"></script>
+<link rel="stylesheet" href="../assets/preferences.css">
+<link rel="stylesheet" href="../assets/camera.css">
+<link rel="stylesheet" href="../assets/review.css">
+<link rel="stylesheet" href="../assets/changelog.css">
+<style>
+  body { margin: 0; font: 16px system-ui, sans-serif; }
+  #viewport { height: 380px; }
+  #stage { width: calc(100% - 24px); display: flex; gap: 16px; flex-wrap: wrap; }
+  [data-screen-id] { width: min(280px, 100%); padding: 16px; box-sizing: border-box; background: white; }
+  [data-view="play"] [data-screen-id] { margin: auto; }
+  #stage :is(h1, h2) { font-size: 20px; margin: 0 0 12px; }
+  #stage button { padding: 6px; }
+  output { display: block; padding: 12px; }
+</style>
+<header class="ic-pref-bar">
+  <div>
+    <button data-view-button="canvas" data-ui-en="Canvas">画布</button>
+    <button data-view-button="play">Play</button>
+    <div data-review-tools></div>
+  </div>
+  <div data-preferences>
+    <div data-more-tools hidden><div data-review-more></div></div>
+  </div>
+</header>
+<main id="viewport">
+  <div id="pan" aria-hidden="true"></div>
+  <div id="stage">
+    <section data-screen-id="home">
+      <h1>周末旅行</h1>
+      <p id="destination">杭州西湖</p>
+      <button id="favorite" aria-pressed="false" data-proto-el="favorite" data-selector="Home > #favorite"
+              data-editable="Home > #favorite">收藏</button>
+      <button id="show-saved">查看收藏</button>
+    </section>
+    <section data-screen-id="saved">
+      <h2 id="list-title" data-proto-el="list-title" data-selector="Saved > #list-title">收藏列表</h2>
+      <ul id="saved"></ul>
+      <button id="back">返回首页</button>
+    </section>
+  </div>
+</main>
+<output>Running</output>
+<script src="../assets/camera.js"></script>
+<script src="../assets/review.js"></script>
+<script src="../assets/changelog.js"></script>
+<script>
+const $ = selector => document.querySelector(selector);
+const check = (pass, message) => { if (!pass) throw Error(message); };
+const t = PrototypePreferences.t;
+const { step = 'v1.0', idFav, idTitle } = history.state || {};
+const version = step === 'reopen' ? 'v1.2' : step;
+const revisions = {
+  'v1.1': { label: '已收藏', summary: '收藏后显示「已收藏」' },
+  'v1.2': { label: '取消收藏', summary: '收藏后明确提示可取消' }
+};
+const feedback = { favorite: '收藏后请明确显示可取消', 'list-title': '标题改为我的旅行收藏' };
+const favorite = $('#favorite');
+
+function mountTravel() {
+  const change = revisions[version];
+  const viewport = $('#viewport'), stage = $('#stage');
+  const camera = PrototypeCamera.mount({ viewport, stage, surface: $('#pan') });
+  PrototypePreferences.mount();
+  const locate = screen => show('play', screen);
+  const review = PrototypeReview.mount({ locate });
+  const changelog = PrototypeChangelog.mount({ version, locate, items: change ? [{
+    screen: 'home', target: 'favorite', kind: 'changed', title: '收藏按钮',
+    summary: change.summary, noteIds: [idFav]
+  }] : [] });
+
+  let current = 'home';
+  function show(view, screen = current) {
+    current = screen;
+    camera.setView(view, () => {
+      viewport.dataset.view = view;
+      for (const page of stage.children) page.hidden = view === 'play' && page.dataset.screenId !== screen;
+      for (const button of document.querySelectorAll('[data-view-button]')) {
+        button.setAttribute('aria-pressed', String(button.dataset.viewButton === view));
+      }
+      camera.moveTo({ x: 12, y: 12, scale: 1 });
+    });
+    review.refresh();
+    changelog.refresh();
+  }
+  for (const button of document.querySelectorAll('[data-view-button]')) {
+    button.onclick = () => show(button.dataset.viewButton);
+  }
+  $('#show-saved').onclick = () => show('play', 'saved');
+  $('#back').onclick = () => show('play', 'home');
+  favorite.onclick = () => {
+    const save = favorite.getAttribute('aria-pressed') === 'false';
+    if (save) favorite.dataset.label = favorite.textContent;
+    favorite.setAttribute('aria-pressed', String(save));
+    favorite.textContent = save ? (change?.label || '★') : favorite.dataset.label;
+    const list = $('#saved');
+    list.replaceChildren();
+    if (save) list.appendChild(document.createElement('li')).textContent = $('#destination').textContent;
+  };
+  show('play');
+}
+
+function reloadFor(step, ids = { idFav, idTitle }) {
+  history.replaceState({ step, ...ids }, '');
+  location.reload();
+}
+
+// HTMLElement.click() alone would also reach hidden or covered controls.
+function click(target) {
+  const node = typeof target === 'string' ? $(target) : target;
+  check(node, '找不到控件 ' + target);
+  if (!node.closest('#stage')) node.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const { x, y, width, height } = node.getBoundingClientRect();
+  const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+  check(!node.disabled && node.contains(hit), '控件不可点击或被遮挡 ' + (node.id || node.textContent));
+  node.click();
+}
+
+function testFavorite() {
+  check(!$('.icr-pin'), '普通预览残留批注角标');
+  check(favorite.getAttribute('aria-pressed') === 'false' && !$('#saved li'), '操作前已收藏');
+  click(favorite);
+  check(favorite.getAttribute('aria-pressed') === 'true' && $('#saved li')?.textContent === '杭州西湖', '收藏未同步');
+  if (revisions[version]) check(favorite.textContent === revisions[version].label, '收藏按钮未更新');
+  click('#show-saved');
+  check($('#saved li')?.offsetWidth && $('#saved').children.length === 1, '收藏列表未显示唯一的目的地');
+  click('#back');
+  click(favorite);
+  check(favorite.getAttribute('aria-pressed') === 'false' && favorite.textContent === '加入收藏' && !$('#saved li'),
+    '取消收藏未同步或文案丢失');
+}
+
+function annotate(target) {
+  click('#' + target);
+  const input = $('.icr-pop:not([hidden]) textarea');
+  check(input, '未打开批注输入框 ' + target);
+  input.value = feedback[target];
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  click('.icr-pop .icr-primary');
+  check($('.icr-pop').hidden, '未保存批注 ' + target);
+}
+
+function openNotes() {
+  click('.ic-more-trigger');
+  click('[data-review-drawer]');
+  check(!$('.icr-panel').hidden && document.querySelectorAll('.icr-note').length === 2, '批注记录数错误');
+}
+
+function note(target, status, id) {
+  const row = [...document.querySelectorAll('.icr-note')].find(el =>
+    el.querySelector('.icr-note-text').textContent === feedback[target]);
+  const label = { open: t('待处理', 'Open'), pending: t('待复验', 'To verify'), resolved: t('已解决', 'Resolved') }[status];
+  check(row?.querySelector('.icr-status')?.textContent === label, target + ' 应为 ' + label);
+  check(row.dataset.noteId && (!id || row.dataset.noteId === id), target + ' 的 Note ID 已改变');
+  return row;
+}
+
+function checkExport(ids) {
+  click('.icr-export-toggle');
+  const text = $('.icr-export-text').value;
+  const blocks = text.split('\n\n').filter(block => block.startsWith('- Note ID: '));
+  check(blocks.length === Object.keys(ids).length, '待处理意见数量错误');
+  for (const [target, id] of Object.entries(ids)) {
+    const selector = $('#' + target).dataset.selector;
+    check(blocks.includes(['- Note ID: ' + id, '- Selector: ' + selector, '- Element: ' + target,
+      '- Feedback: ' + feedback[target]].join('\n')), '导出内容或原始 ID 错误 ' + target);
+  }
+  if (!ids.favorite) check(!text.includes(idFav) && !text.includes(feedback.favorite), '仍在导出已解决的收藏批注');
+  check(text.includes('收藏 → 加入收藏'), '导出缺少直接编辑记录');
+  click('.icr-export-toggle');
+}
+
+function checkHistory() {
+  click('.icr-panel-tabs button:last-child');
+  const rows = [...document.querySelectorAll('.icr-panel-list[data-view="history"] article p')].map(p => p.textContent);
+  for (const [v, verdict] of [['v1.1', t('复验未通过', 'Needs work')], ['v1.2', t('复验通过', 'Verified')]]) {
+    const suffix = ' · ' + v + ' · #1 · ' + favorite.dataset.selector;
+    const change = t('关联改动', 'Linked changes') + suffix + '\n收藏按钮 · ' + revisions[v].summary;
+    check(rows.filter(row => row === change).length === 1, v + ' 变更记录缺失或重复');
+    check(rows.filter(row => row === verdict + suffix).length === 1, v + ' 复验结果缺失或重复');
+  }
+}
+
+async function run() {
+  if (step === 'v1.0') {
+    // Reset only this test's journal, never between revisions.
+    const prefix = 'prototype-review/v1/' + document.documentElement.dataset.prototypeId + '/';
+    for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) localStorage.removeItem(key);
+  }
+  mountTravel();
+  if (step === 'v1.0') {
+    const edit = $('[aria-keyshortcuts="E"]');
+    click(edit);
+    click(favorite);
+    check(favorite.isContentEditable, '未进入文案编辑');
+    favorite.textContent = '加入收藏';
+    favorite.dispatchEvent(new Event('input', { bubbles: true }));
+    click('.icr-pop .icr-primary');
+    click(edit);
+    check(!favorite.isContentEditable, '未退出文案编辑');
+    testFavorite();
+
+    click('[data-view-button="canvas"]');
+    click('[aria-keyshortcuts="A"]');
+    annotate('favorite');
+    annotate('list-title');
+    check(!$('#saved li'), '选中批注目标时误触收藏');
+    click('[data-view-button="play"]');
+    openNotes();
+    const idFav = note('favorite', 'open').dataset.noteId;
+    const idTitle = note('list-title', 'open').dataset.noteId;
+    check(idFav !== idTitle, '两条批注的 ID 相同');
+    checkExport({ favorite: idFav, 'list-title': idTitle });
+    return reloadFor('v1.1', { idFav, idTitle });
+  }
+
+  check(favorite.textContent === '加入收藏', '重载丢失直接编辑');
+  click('#show-saved');
+  check(!favorite.offsetWidth, '定位前应在收藏列表');
+  openNotes();
+  const title = note('list-title', 'open', idTitle);
+  check(!title.querySelector('.icr-change'), '误关联了标题批注');
+  if (step === 'reopen') {
+    note('favorite', 'resolved', idFav);
+    checkExport({ 'list-title': idTitle });
+    checkHistory();
+    history.replaceState(null, '');
+    document.title = 'PASS';
+    $('output').textContent = 'PASS · 两条批注和直接编辑已保存，v1.1 收藏未通过，v1.2 通过，重开仅标题待处理，两轮历史完整。';
+    return;
+  }
+
+  const row = note('favorite', 'pending', idFav);
+  click(row.querySelector('summary'));
+  check(row.querySelector('.icr-change strong')?.textContent === version + ' · 收藏按钮', '关联版本错误');
+  click(row.querySelector('.icr-show-change'));
+  await Promise.resolve(); // The drawer awaits the host's synchronous locate callback.
+  check($('.icr-panel').hidden && document.activeElement === favorite && favorite.getAnimations().length,
+    '定位未关闭抽屉或未高亮收藏按钮');
+  testFavorite();
+  openNotes();
+  const pending = note('favorite', 'pending', idFav);
+  if (!pending.open) click(pending.querySelector('summary'));
+  const pass = step === 'v1.2';
+  const label = pass ? t('通过', 'Pass') : t('未通过', 'Needs work');
+  const action = [...pending.querySelectorAll('.icr-actions > button')].find(button => button.textContent === label);
+  check(action, '缺少复验操作 ' + label);
+  click(action);
+  note('favorite', pass ? 'resolved' : 'open', idFav);
+  checkExport(pass ? { 'list-title': idTitle } : { favorite: idFav, 'list-title': idTitle });
+  reloadFor(pass ? 'reopen' : 'v1.2');
+}
+
+window.addEventListener('load', () => run().catch(error => {
+  history.replaceState(null, '');
+  document.title = $('output').textContent = 'FAIL · ' + step + ' · ' + error.message;
+  throw error;
+}));
+</script>
+</html>
