@@ -74,6 +74,43 @@ node scripts/inline-assets.mjs --check --require-core review.html
 3. Mount enabled tools before the first view layout. On view changes, update tool visibility and lay out synchronously inside `camera.setView`. Refresh pins, sections, lines and guide highlights after scroll restoration. On product renders or scenario changes refresh the affected components again.
 4. On `document`, `prototype:languagechange` updates dynamic tool labels. `prototype:review-activate` closes competing modes and clears obsolete highlights and hints. `prototype:changelog` carries `{ version, items }` to review on changelog mount. Use the components' events and avoid duplicate host handlers.
 
+### Large prototypes
+
+- Set `data-view="play"` on the viewport before mounting tools. Restore the requested view
+  and page in the first layout. Keep the screen list stable and switch the previous and
+  next active frames. Refit on size changes, explicit targets and Canvas navigation.
+  When Play pages have different origins or a fixed stage masks size changes, refit
+  on each selection too. Use `[data-icr-drawer]` on the root to reserve drawer space.
+- On the first layout only, if no screens have been displayed, use
+  `camera.setView(view, layout, { initial: true })` to skip capturing empty scroll positions.
+  Use the normal two-argument call on subsequent switches or with pre-existing offsets.
+- When only the selected Play screen needs replay, pass its `[data-screen-id]` element to
+  `review.refresh({ playScreen: frame })`. Use `review.refresh()` for Canvas, multi-screen
+  renders or changes to hidden content. Initial journal replay and storage updates stay global.
+- The requirements and change panels build their rows on first open. Read row elements
+  inside `onToggle(true)` or after opening. Change links are registered at mount.
+- Build the product DOM once. Update changed rows or labels in place. Measure geometry in
+  one pass and apply position changes together. Call each affected tool's `refresh()` once
+  after the update. The camera, connectors and badges already handle their own gestures
+  and scrolling. Keep full refreshes out of pointer, wheel and scroll handlers.
+- For heavy embedded apps, show lightweight previews for inactive pages. Start the selected
+  app first, share immutable resources, and defer offscreen work. Keep the first selection
+  immediate. During rapid browsing, coalesce only uncached page picks until input pauses.
+  Check the request, view and screen again after waiting. Prevent background visibility
+  checks from starting skipped loads and stop polling detached frames. Keep cached pages,
+  explicit review targets and guide steps immediate. Preserve active drafts.
+  Show a real failure state promptly if a required resource cannot load.
+  Wait for the app, fonts and blocking overlays to settle. Avoid extra frames on a
+  fully loaded page if its controls are already usable. Keep separate readiness
+  checks for opening dialogs, media and 3D scenes.
+- If unpacking a large embedded archive blocks startup, try a single-use Web Worker
+  while the host initializes. Keep it only if paired measurements show a benefit.
+  Send an immutable Blob and return prepared Blobs in batches. Let the document
+  create long-lived URLs and rewrite references. Check the batch totals before use.
+  On unsupported workers, errors or timeout, discard partial URLs and retry locally
+  once from the original bytes. Terminate the worker and revoke its script URL on
+  every exit. Keep the isolated viewer's local path and existing CSP.
+
 ## Preferences
 
 Inline [preferences.js](../assets/preferences.js) and [preferences.css](../assets/preferences.css) once as shown above. Use the same stable `data-prototype-id` on `<html>` as review. Keep More tools and Settings outside the scrollable strip, above the drawers.

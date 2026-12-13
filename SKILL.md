@@ -68,6 +68,9 @@ in `assets/` and sync them through [inline-assets.mjs](scripts/inline-assets.mjs
 - Use **one DOM tree** for both views. In Play, show only the selected frame using CSS.
   Switching views or sizes preserves page, scroll offsets, dialogs, drafts and product state.
   Do not navigate, replace screen markup or reset data to switch views.
+- Start with Play visibility in the markup so hidden screens need no initial layout.
+  Update only affected screens. For large prototypes or embedded apps, follow the
+  [rendering guidance](references/wiring.md#large-prototypes) and measure actual interaction readiness.
 - A fresh tab starts in **预览 (Play)** on the starting screen unless the URL hash specifies
   a destination such as `#view=canvas&page=home`. On reload restore view, page and Canvas
   pan and zoom for the same link. Fall back to normal startup if storage or a page is missing.

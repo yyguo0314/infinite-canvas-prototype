@@ -20,6 +20,25 @@ Use disposable review data for destructive checks or simulated verdicts. Never r
 - [ ] Click static content and the Play margin. Only visible, enabled controls in the active screen or topmost dialog briefly light up. Include embedded controls. Actions, scroll, navigation and entering review clear hints without stealing clicks.
 - [ ] If Full view is enabled, verify the unscaled Back to preview button, Escape inside the product with dialog priority, and restoration of preview size and focus.
 
+### Large prototypes
+
+- [ ] Compare the same screens, controls and saved notes at normal speed and with CPU
+  throttling. Time first use, first Canvas entry, uncached and cached page picks, and
+  dense annotations. For rapid selection, report both the total and the wait after the
+  last input. Repeat and report medians. Include the first opening of deferred panels.
+- [ ] For background unpacking, alternate cold starts with and without the worker.
+  Compare unthrottled time to real interaction and main-thread long tasks separately.
+  Check whether CPU throttling affects both threads before interpreting slowdowns.
+  Force worker denial, a partial result and a timeout. Verify one local retry and
+  cleanup. After worker exit, use a real control and open an uncached screen offline.
+- [ ] At the first visible frame, check target identity and hit testing before any
+  settling delay. Confirm the real target responds, pins follow scroll and scenario changes, and
+  edited text survives reload. A thumbnail or dismissed loading overlay alone is insufficient.
+- [ ] If notes disappear after a local-file reload, compare the project's stored event
+  count before initialization with the list and visible pins. Repeat with the original
+  file in an isolated profile. Report intermittent storage reads separately from layout
+  failures. Never clear or rewrite the journal to make a test pass.
+
 ## Theme and language
 
 - [ ] Check Light, Dark and system appearance with English, Simplified Chinese and system language. Change system preferences and reload. Confirm separate choices persist per prototype when storage works. Test browser language order, Chinese variants and fallback to English.
