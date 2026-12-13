@@ -43,12 +43,13 @@ window.PrototypePreviewHints = (() => {
     highlighted = [];
   }
 
-  function show(scope, selector) {
+  function show(scope, selector, accepts) {
     // Extend the current hint on repeated clicks without flashing the content.
     clearTimeout(timeout);
     const bounds = scope.getBoundingClientRect();
     const clips = new Map();
-    const visible = [...scope.querySelectorAll(selector)].filter(control => isVisible(control, bounds, clips));
+    const visible = [...scope.querySelectorAll(selector)].filter(control =>
+      isVisible(control, bounds, clips) && (!accepts || accepts(control)));
     for (const control of highlighted) {
       if (!visible.includes(control)) control.removeAttribute('data-icp-hint');
     }

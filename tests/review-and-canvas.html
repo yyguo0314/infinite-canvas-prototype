@@ -62,8 +62,10 @@ async function run() {
   const locate = () => {};
   PrototypePreferences.mount();
   const review = PrototypeReview.mount({ locate });
-  PrototypeSpecs.mount({ locate, groups: [{ screen: 'a', title: 'A', rules: [
+  const specs = PrototypeSpecs.mount({ locate, groups: [{ screen: 'a', title: 'A', rules: [
     { target: 'save', title: 'Save', description: 'Save a place', boundary: 'Once' }
+  ] }, { screen: 'c', title: 'C', rules: [
+    { target: 'back', title: 'Back', description: 'Return', boundary: 'Once' }
   ] }] });
   PrototypeChangelog.mount({ locate, version: 'v2', items: [
     { screen: 'a', target: 'save', kind: 'changed', title: 'Save', summary: 'New label' }
@@ -96,9 +98,34 @@ async function run() {
   check($('.icr-pin') && !$('.icr-note').open && $('[data-more-tools]').hidden, 'Notes entry');
   $('.icr-note > summary').click();
   check($('.icr-note').open && !$('.icr-more').open, 'Note disclosure');
+  const expanded = $('.icr-note');
+  review.refresh();
+  check($('.icr-note') === expanded && expanded.open, 'Layout reset the open journal');
+  window.dispatchEvent(new StorageEvent('storage', {
+    key: 'prototype-review/v1/review-and-canvas-test/revision',
+    newValue: JSON.stringify({ kind: 'revise', id: 'revision', note: note.id, time: 2, text: 'Updated' })
+  }));
+  check($('.icr-note-text').textContent === 'Updated', 'Journal ignored a cross-tab update');
+  window.dispatchEvent(new StorageEvent('storage', {
+    key: 'prototype-review/v1/review-and-canvas-test/change',
+    newValue: JSON.stringify({ kind: 'change', id: 'change', note: note.id, time: 3, version: 'v2',
+      changes: [{ ...a, kind: 'changed', title: 'Save', summary: 'New label' }] })
+  }));
+  check($('.icr-show-change'), 'Missing current version action');
+  document.dispatchEvent(new CustomEvent('prototype:changelog', { detail: { version: 'v3', items: [] } }));
+  check(!$('.icr-show-change') && !$('.icr-note .icr-primary'), 'Outdated verification actions');
   for (const [key, pin] of [['s', 'ics'], ['c', 'icc'], ['a', 'icr']]) {
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
     check($('.' + pin + '-pin') && stage.querySelectorAll('.icr-pin,.ics-pin,.icc-pin').length === 1, key);
+    if (key === 's') {
+      switchView('canvas');
+      specs.refresh();
+      const pins = [...stage.querySelectorAll('.ics-pin')];
+      check(pins.length === 2 && pins.every(n => n.offsetLeft > 0), 'Canvas spec placement');
+      switchView('play');
+      specs.refresh();
+      check(stage.querySelectorAll('.ics-pin').length === 1, 'Hidden screen retained a spec pin');
+    }
   }
   $('[aria-keyshortcuts="A"]').click();
   check(!$('.icr-pin'), 'Lingering badge');
@@ -156,6 +183,9 @@ async function run() {
   PrototypePreviewHints.show(scope, 'button');
   check(save.hasAttribute('data-icp-hint') && getComputedStyle(save).outlineStyle === 'solid', 'Fixed Play hint');
   check(!disabled.hasAttribute('data-icp-hint') && !clipped.hasAttribute('data-icp-hint'), 'Invalid hint');
+  PrototypePreviewHints.show(scope, 'button', control => control !== save);
+  check(!save.hasAttribute('data-icp-hint'), 'Occluded proxy kept a hint');
+  PrototypePreviewHints.show(scope, 'button');
   PrototypePreviewHints.clear();
   check(!$('[data-icp-hint]'), 'Hint cleanup');
   document.body.removeAttribute('style');

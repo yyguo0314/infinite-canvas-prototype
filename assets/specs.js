@@ -297,6 +297,9 @@ window.PrototypeSpecs = (() => {
 
     function refresh() {
       if (highlighted && (!highlighted.isConnected || !highlighted.getClientRects().length || highlighted.closest('[inert]'))) clearSelection();
+      // Keep geometry reads together. Inserting each pin before measuring the
+      // next screen forces a full layout per rule on a large canvas.
+      const placements = [], removed = [];
       for (const rule of rules) {
         const visible = new Set();
         for (const target of active ? targets(rule) : []) {
@@ -313,24 +316,32 @@ window.PrototypeSpecs = (() => {
             });
             const label = rule.number + ' · ' + rule.title;
             bind(pin, '说明 ' + label, 'Spec ' + label, 'aria-label');
-            screen.append(pin);
             rule.pins.set(target, pin);
           }
-          // Convert the clipped anchor to the unscaled screen padding box.
-          const x = (point.right - bounds.left) * screen.offsetWidth / bounds.width - screen.clientLeft;
-          const y = (point.top - bounds.top) * screen.offsetHeight / bounds.height - screen.clientTop;
-          // Overlap rounded corners slightly so the badge stays attached to its control.
-          const overlap = 9;
-          const left = Math.max(0, Math.min(x - overlap, screen.clientWidth - pin.offsetWidth));
-          const top = Math.max(0, Math.min(y - pin.offsetHeight + overlap, screen.clientHeight - pin.offsetHeight));
-          pin.style.left = left + screen.scrollLeft + 'px';
-          pin.style.top = top + screen.scrollTop + 'px';
+          placements.push({ pin, screen, point, bounds });
         }
         for (const [target, pin] of rule.pins) {
           if (visible.has(target)) continue;
-          pin.remove();
+          removed.push(pin);
           rule.pins.delete(target);
         }
+      }
+      for (const pin of removed) pin.remove();
+      for (const { pin, screen } of placements) {
+        if (pin.parentElement !== screen) screen.append(pin);
+      }
+      // Convert to unscaled screen coordinates, allowing for the rounded corner.
+      const overlap = 9;
+      for (const item of placements) {
+        const { pin, screen, point, bounds } = item;
+        const x = (point.right - bounds.left) * screen.offsetWidth / bounds.width - screen.clientLeft;
+        const y = (point.top - bounds.top) * screen.offsetHeight / bounds.height - screen.clientTop;
+        item.left = Math.max(0, Math.min(x - overlap, screen.clientWidth - pin.offsetWidth)) + screen.scrollLeft;
+        item.top = Math.max(0, Math.min(y - pin.offsetHeight + overlap, screen.clientHeight - pin.offsetHeight)) + screen.scrollTop;
+      }
+      for (const { pin, left, top } of placements) {
+        pin.style.left = left + 'px';
+        pin.style.top = top + 'px';
       }
     }
 

@@ -35,7 +35,7 @@ window.PrototypeReview = (() => {
       change: ['关联改动', 'Linked changes'], pass: ['复验通过', 'Verified'], fail: ['复验未通过', 'Needs work']
     };
     const statuses = { open: ['待处理', 'Open'], pending: ['待复验', 'To verify'], resolved: ['已解决', 'Resolved'] };
-    let notes, edits, timeline;
+    let notes, edits, timeline, journalChanged = true;
     let mode = '', view = 'notes', active = null, hovered = null, frame = 0;
     let storageIssue, noticeTimer, composingTarget, pinFrame;
     let currentVersion, navigation = 0;
@@ -88,6 +88,7 @@ window.PrototypeReview = (() => {
           throw Error();
         }
         events.set(event.id, event);
+        journalChanged = true;
       } catch {
         storageIssue = ['部分历史记录无法读取，已保留原始数据。', 'Some history could not be read. The original data is intact.'];
         message();
@@ -108,6 +109,7 @@ window.PrototypeReview = (() => {
       const time = Math.max(Date.now(), (timeline.at(-1)?.time || 0) + 1);
       const event = { ...data, kind, time, id };
       events.set(id, event);
+      journalChanged = true;
       try {
         localStorage.setItem(prefix + id, JSON.stringify(event));
       } catch {
@@ -125,6 +127,7 @@ window.PrototypeReview = (() => {
     // Keep a single snapshot per note and prototype version, even after a reload or a failed check.
     function linkChanges({ version, items }) {
       if (typeof version !== 'string' || !version.trim() || !Array.isArray(items)) return;
+      const versionChanged = currentVersion !== version;
       currentVersion = version;
       const linked = new Map();
       for (const item of items) {
@@ -141,6 +144,7 @@ window.PrototypeReview = (() => {
       }
       for (const [id, data] of linked) record(id, 'change', data);
       if (linked.size) refresh();
+      else if (versionChanged && !panel.hidden) renderPanel();
     }
 
     function projectEvents() {
@@ -240,6 +244,7 @@ window.PrototypeReview = (() => {
     }
 
     function renderScreens() {
+      if (!edits.size) return renderPins();
       document.querySelectorAll('[data-screen-id] [data-editable]').forEach(node => {
         if (node === active?.node) return;
         const key = JSON.stringify([screenOf(node).dataset.screenId, node.dataset.editable]);
@@ -255,9 +260,14 @@ window.PrototypeReview = (() => {
     function renderPins() {
       for (const { pin } of pins) pin.remove();
       pins.length = 0;
-      if (mode !== 'note' && panel.hidden) return;
+      if (!notes.size || (mode !== 'note' && panel.hidden)) return;
+      // In Play only the active screen needs pins, even with a long history.
+      const visibleScreens = new Set();
+      for (const screen of document.querySelectorAll('[data-screen-id]')) {
+        if (screen.getClientRects().length) visibleScreens.add(screen.dataset.screenId);
+      }
       for (const note of notes.values()) {
-        if (!unresolved(note)) continue;
+        if (!unresolved(note) || !visibleScreens.has(note.screen)) continue;
         for (const target of targets(note.screen, 'data-proto-el', note.target)) {
           const pin = button(String(note.number), e => {
             e.stopPropagation();
@@ -477,9 +487,13 @@ window.PrototypeReview = (() => {
 
     function refresh() {
       if (active?.kind === 'edit' && !active.node.isConnected) finish(true);
-      projectEvents();
+      // Screen layout can change many times while the open history stays the same.
+      if (journalChanged) {
+        journalChanged = false;
+        projectEvents();
+        renderPanel();
+      }
       renderScreens();
-      renderPanel();
     }
 
     function toggleDrawer() {

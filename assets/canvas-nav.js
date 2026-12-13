@@ -75,8 +75,10 @@ window.PrototypeCanvasNav = (() => {
     }
 
     function layoutSections() {
-      for (const { pages, frame, label, focusGroup } of entries) {
-        const bounds = view === 'canvas' ? sectionBounds(pages) : null;
+      // Measure every group before changing any frame or menu layout.
+      const sections = view === 'canvas' ? entries.map(({ pages }) => sectionBounds(pages)) : [];
+      for (const [index, { frame, label, focusGroup }] of entries.entries()) {
+        const bounds = sections[index];
         frame.hidden = !bounds;
         focusGroup.hidden = !bounds || !locateGroup;
         label.hidden = !focusGroup.hidden;
@@ -87,8 +89,9 @@ window.PrototypeCanvasNav = (() => {
 
     function refresh(nextView, screen) {
       if (view !== nextView && !panel.hidden) setOpen(false, panel.contains(document.activeElement));
+      const layoutChanged = view !== nextView || nextView === 'canvas';
       view = nextView;
-      layoutSections();
+      if (layoutChanged) layoutSections();
       for (const { rows } of entries) {
         for (const { screen: id, row } of rows) {
           if (view === 'play' && id === screen) row.setAttribute('aria-current', 'page');
