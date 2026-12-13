@@ -5,6 +5,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Running</title>
+<script>
+// Observe the first read without opening storage from the probe itself.
+let earlyRead = false;
+if (location.protocol === 'file:') {
+  const getItem = Storage.prototype.getItem;
+  Storage.prototype.getItem = function (key) {
+    Storage.prototype.getItem = getItem;
+    if (!document.body) earlyRead = true;
+    return getItem.call(this, key);
+  };
+}
+</script>
 <script src="../assets/preferences.js"></script>
 <link rel="stylesheet" href="../assets/preferences.css">
 <link rel="stylesheet" href="../assets/camera.css">
@@ -195,7 +207,10 @@ async function run() {
     for (const key of Object.keys(localStorage)) if (key.startsWith(prefix)) localStorage.removeItem(key);
   }
   mountTravel();
+  check(!earlyRead, '本地页面过早读取存储');
   if (step === 'v1.0') {
+    $('[name="ic-pref-theme"][value="dark"]').click();
+    $('[name="ic-pref-language"][value="en"]').click();
     const edit = $('[aria-keyshortcuts="E"]');
     click(edit);
     click(favorite);
@@ -221,6 +236,9 @@ async function run() {
     return reloadFor('v1.1', { idFav, idTitle });
   }
 
+  check(document.documentElement.dataset.icTheme === 'dark' && document.documentElement.lang === 'en' &&
+    $('[name="ic-pref-theme"][value="dark"]').checked && $('[name="ic-pref-language"][value="en"]').checked,
+    '重载丢失外观或语言设置');
   check(favorite.textContent === '加入收藏', '重载丢失直接编辑');
   click('#show-saved');
   check(!favorite.offsetWidth, '定位前应在收藏列表');

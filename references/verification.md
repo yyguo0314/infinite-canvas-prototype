@@ -35,10 +35,11 @@ Use disposable review data for destructive checks or simulated verdicts. Never r
 - [ ] At the first visible frame, check target identity and hit testing before any
   settling delay. Confirm the real target responds, pins follow scroll and scenario changes, and
   edited text survives reload. A thumbnail or dismissed loading overlay alone is insufficient.
-- [ ] If notes disappear after a local-file reload, compare the project's stored event
-  count before initialization with the list and visible pins. Repeat with the original
-  file in an isolated profile. Report intermittent storage reads separately from layout
-  failures. Never clear or rewrite the journal to make a test pass.
+- [ ] With saved preferences and notes, reload the local file repeatedly and reopen
+  it in the same tab. Check the saved language and theme, notes, pins and edits.
+  Count events at the host's normal first read or later. A diagnostic read at document
+  start can itself cause Chrome to return empty storage. Compare with the original
+  file in an isolated profile. Never clear or rewrite the journal to make a test pass.
 
 ## Theme and language
 

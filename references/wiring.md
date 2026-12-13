@@ -70,7 +70,7 @@ node scripts/inline-assets.mjs --check --require-core review.html
 
 ### Initialization and events
 
-1. Resolve preferences in the head. Create toolbar slots, screen markup and the shared product state. Run the host initialization after the component scripts. Mount preferences first, then camera and review. Mount requirements before changelog if both are enabled.
+1. Load preferences in the head. Create toolbar slots, screen markup and the shared product state. Run the host initialization after the component scripts. Mount preferences first, then camera and review. Mount requirements before changelog if both are enabled.
 2. Supply the host functions in the examples. Share one asynchronous `locate(screenId, targetId)` across review tools. The page directory can call it with just a screen. Wait for rendering, scrolling and camera movement before resolving. Connectors use their own bounds callback.
 3. Mount enabled tools before the first view layout. On view changes, update tool visibility and lay out synchronously inside `camera.setView`. Refresh pins, sections, lines and guide highlights after scroll restoration. On product renders or scenario changes refresh the affected components again.
 4. On `document`, `prototype:languagechange` updates dynamic tool labels. `prototype:review-activate` closes competing modes and clears obsolete highlights and hints. `prototype:changelog` carries `{ version, items }` to review on changelog mount. Use the components' events and avoid duplicate host handlers.
@@ -158,6 +158,12 @@ base64-encode this array before embedding it.
 ## Preferences
 
 Inline [preferences.js](../assets/preferences.js) and [preferences.css](../assets/preferences.css) once as shown above. Use the same stable `data-prototype-id` on `<html>` as review. Keep More tools and Settings outside the scrollable strip, above the drawers.
+
+For standalone `file:` pages, keep storage reads out of the document head. Chrome can
+return an empty store for the entire page after reopening a file with many Blob URLs.
+The tools use system defaults until `PrototypePreferences.mount()` restores the saved
+settings. Mount it after the markup and embedded data, before rendering translated
+tool labels or opening the review journal.
 
 ```html
 <header class="ic-pref-bar">

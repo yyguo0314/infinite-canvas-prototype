@@ -1,4 +1,4 @@
-// Inline once, before the other components. Resolve the theme before the first paint.
+// Inline once in the head, before the other components.
 window.PrototypePreferences = (() => {
   const root = document.documentElement;
   const prefix = 'prototype-preferences/v1/' + encodeURIComponent(root.dataset.prototypeId || location.pathname) + '/';
@@ -7,11 +7,13 @@ window.PrototypePreferences = (() => {
     theme: ['system', 'light', 'dark'],
     language: ['system', 'zh-CN', 'en']
   };
-  const preferences = {};
-  for (const [key, options] of Object.entries(choices)) {
-    let saved;
-    try { saved = localStorage.getItem(prefix + key); } catch { /* Session only. */ }
-    preferences[key] = options.includes(saved) ? saved : 'system';
+  const preferences = { theme: 'system', language: 'system' };
+  function restore() {
+    for (const [key, options] of Object.entries(choices)) {
+      let saved;
+      try { saved = localStorage.getItem(prefix + key); } catch { /* Session only. */ }
+      preferences[key] = options.includes(saved) ? saved : 'system';
+    }
   }
 
   function systemLanguage() {
@@ -52,12 +54,21 @@ window.PrototypePreferences = (() => {
     document.dispatchEvent(new Event('prototype:languagechange'));
   }
 
+  // On local navigation or reload after many Blob URLs, opening storage
+  // in the head can leave Chrome with an empty journal for the entire page.
+  // Use system defaults until mount, before review reads the same store.
+  const deferStorage = location.protocol === 'file:' && window === window.top;
+  if (!deferStorage) restore();
   apply();
   dark.addEventListener('change', apply);
   window.addEventListener('languagechange', apply);
 
   function mount({ container = document.querySelector('[data-preferences]') } = {}) {
     if (!container) throw Error('Preferences require a toolbar slot');
+    if (deferStorage) {
+      restore();
+      apply();
+    }
     container.setAttribute('data-preferences', '');
     const labelsToBind = [['data-ui-en', null], ['data-ui-aria-en', 'aria-label'], ['data-ui-title-en', 'title']];
     for (const node of document.querySelectorAll('[data-ui-en], [data-ui-aria-en], [data-ui-title-en]')) {
