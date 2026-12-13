@@ -10,13 +10,17 @@ window.PrototypeCanvasNav = (() => {
   }
 
   function sectionBounds(pages) {
-    const frames = pages.map(page => page.frame).filter(frame => frame.offsetWidth && frame.offsetHeight);
-    if (!frames.length) return null;
-    const left = Math.min(...frames.map(frame => frame.offsetLeft)) - 16;
-    const top = Math.min(...frames.map(frame => frame.offsetTop)) - 34;
-    const right = Math.max(...frames.map(frame => frame.offsetLeft + frame.offsetWidth)) + 16;
-    const bottom = Math.max(...frames.map(frame => frame.offsetTop + frame.offsetHeight)) + 16;
-    return { left, top, width: right - left, height: bottom - top };
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    for (const { frame } of pages) {
+      const width = frame.offsetWidth, height = frame.offsetHeight;
+      if (!width || !height) continue;
+      const x = frame.offsetLeft, y = frame.offsetTop;
+      left = Math.min(left, x - 16);
+      top = Math.min(top, y - 34);
+      right = Math.max(right, x + width + 16);
+      bottom = Math.max(bottom, y + height + 16);
+    }
+    return left === Infinity ? null : { left, top, width: right - left, height: bottom - top };
   }
 
   function mount({ stage, container, groups, locate, locateGroup, playPages = document.querySelector('[data-play-pages]') }) {
@@ -27,7 +31,7 @@ window.PrototypeCanvasNav = (() => {
     const panel = document.createElement('nav');
     panel.id = 'icn-directory';
     panel.className = 'icn-panel';
-    let view = 'canvas';
+    let view;
     const toggle = button('', 'icn-toggle', () => setOpen(panel.hidden));
     bind(toggle, '目录', 'Pages');
     for (const node of [panel, toggle]) bind(node, '页面目录', 'Page directory', 'aria-label');
@@ -60,6 +64,7 @@ window.PrototypeCanvasNav = (() => {
       return node;
     }
 
+    const rowsByScreen = new Map();
     const entries = groups.map(group => {
       const { title, pages, flowGroup } = group;
       const frame = document.createElement('div');
@@ -79,17 +84,20 @@ window.PrototypeCanvasNav = (() => {
       }
       const sectionTitle = nested ? group.shortTitle || title : title;
       section.append(heading(sectionTitle, group, nested));
-      const rows = pages.map(page => {
+      for (const page of pages) {
         const row = button(page.title, 'icn-page', () => {
           setOpen(false, true);
           locate(page.screen);
         });
-        return { screen: page.screen, row };
-      });
-      section.append(...rows.map(({ row }) => row));
+        if (!rowsByScreen.has(page.screen)) rowsByScreen.set(page.screen, []);
+        rowsByScreen.get(page.screen).push(row);
+        section.append(row);
+      }
       panel.append(section);
-      return { pages, frame, rows };
+      return { pages, frame };
     });
+    const headings = panel.querySelectorAll('h3 .icn-group');
+    let currentRows, currentFilter;
 
     function setOpen(open, restoreFocus = false) {
       panel.hidden = !open;
@@ -107,7 +115,7 @@ window.PrototypeCanvasNav = (() => {
       const sections = view === 'canvas' ? entries.map(({ pages }) => sectionBounds(pages)) : [];
       for (const [index, { frame }] of entries.entries()) {
         const bounds = sections[index];
-        frame.hidden = !bounds;
+        frame.toggleAttribute('hidden', !bounds);
         if (!bounds) continue;
         for (const [key, value] of Object.entries(bounds)) frame.style[key] = value + 'px';
       }
@@ -117,17 +125,20 @@ window.PrototypeCanvasNav = (() => {
       if (view !== nextView && !panel.hidden) setOpen(false);
       const layoutChanged = view !== nextView || nextView === 'canvas';
       view = nextView;
-      container.hidden = view !== 'canvas';
-      if (playPages) playPages.hidden = view !== 'play';
+      container.toggleAttribute('hidden', view !== 'canvas');
+      playPages?.toggleAttribute('hidden', view !== 'play');
       if (layoutChanged) layoutSections();
-      for (const heading of panel.querySelectorAll('h3 .icn-group')) {
-        heading.setAttribute('aria-pressed', String(heading.dataset.flowGroup === filter));
-      }
-      for (const { rows } of entries) {
-        for (const { screen: id, row } of rows) {
-          if (id === screen) row.setAttribute('aria-current', 'page');
-          else row.removeAttribute('aria-current');
+      if (filter !== currentFilter) {
+        for (const heading of headings) {
+          heading.setAttribute('aria-pressed', String(heading.dataset.flowGroup === filter));
         }
+        currentFilter = filter;
+      }
+      const rows = rowsByScreen.get(screen);
+      if (rows !== currentRows) {
+        currentRows?.forEach(row => row.removeAttribute('aria-current'));
+        rows?.forEach(row => row.setAttribute('aria-current', 'page'));
+        currentRows = rows;
       }
     }
 
@@ -141,12 +152,14 @@ window.PrototypeCanvasNav = (() => {
       setOpen(false, true);
     }, true);
     document.addEventListener('prototype:review-activate', () => setOpen(false));
-    const observer = new ResizeObserver(layoutSections);
+    const observer = new ResizeObserver(() => {
+      if (view === 'canvas') layoutSections();
+    });
     for (const group of groups) {
       for (const page of group.pages) observer.observe(page.frame);
     }
     setOpen(false);
-    refresh(view);
+    refresh(stage.closest('[data-view]')?.dataset.view === 'play' ? 'play' : 'canvas');
     return { refresh };
   }
 

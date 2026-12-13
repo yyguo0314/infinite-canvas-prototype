@@ -59,10 +59,11 @@ window.PrototypePreferences = (() => {
   function mount({ container = document.querySelector('[data-preferences]') } = {}) {
     if (!container) throw Error('Preferences require a toolbar slot');
     container.setAttribute('data-preferences', '');
-    for (const [attr, target] of [['data-ui-en', null], ['data-ui-aria-en', 'aria-label'], ['data-ui-title-en', 'title']]) {
-      for (const node of document.querySelectorAll('[' + attr + ']')) {
-        if (node.closest('[data-screen-id], [data-style-overview]')) continue;
-        bind(node, target ? node.getAttribute(target) : node.textContent, node.getAttribute(attr), target);
+    const labelsToBind = [['data-ui-en', null], ['data-ui-aria-en', 'aria-label'], ['data-ui-title-en', 'title']];
+    for (const node of document.querySelectorAll('[data-ui-en], [data-ui-aria-en], [data-ui-title-en]')) {
+      if (node.closest('[data-screen-id], [data-style-overview]')) continue;
+      for (const [attr, target] of labelsToBind) {
+        if (node.hasAttribute(attr)) bind(node, target ? node.getAttribute(target) : node.textContent, node.getAttribute(attr), target);
       }
     }
 

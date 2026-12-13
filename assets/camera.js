@@ -155,9 +155,11 @@ window.PrototypeCamera = (() => {
 
     // Remember the intended offset if a taller layout temporarily clamps scrollTop.
     const scroll = new WeakMap();
-    function setView(view, layout) {
+    function setView(view, layout, { initial = false } = {}) {
       cancelInput();
-      const ports = stage.querySelectorAll('[data-screen-id], [data-scroll-key]');
+      // A new host with no displayed screens has no scroll state to capture.
+      // Measuring hidden pages here would force layout before the first selection.
+      const ports = initial ? [] : stage.querySelectorAll('[data-screen-id], [data-scroll-key]');
       for (const node of ports) {
         if (!node.getClientRects().length) continue;
         const last = scroll.get(node);
@@ -175,9 +177,14 @@ window.PrototypeCamera = (() => {
       for (const node of ports) {
         const saved = scroll.get(node);
         if (!saved || !node.getClientRects().length) continue;
-        node.scrollTo({ left: saved.x, top: saved.y, behavior: 'instant' });
-        saved.left = node.scrollLeft;
-        saved.top = node.scrollTop;
+        let left = node.scrollLeft, top = node.scrollTop;
+        if (left !== saved.x || top !== saved.y) {
+          node.scrollTo({ left: saved.x, top: saved.y, behavior: 'instant' });
+          left = node.scrollLeft;
+          top = node.scrollTop;
+        }
+        saved.left = left;
+        saved.top = top;
       }
     }
     paint();

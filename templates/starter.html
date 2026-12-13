@@ -37,11 +37,11 @@ body {
 #page-picker { max-width: 54vw; background: var(--ic-track); }
 #zoom-value { min-width: 4em; text-align: center; font-variant-numeric: tabular-nums; }
 @media (min-width: 671px) {
-  body:has(.icr-panel:not([hidden])) #viewport { margin-right: 370px; }
+  [data-icr-drawer] #viewport { margin-right: 370px; }
 }
 @media (max-width: 670px) {
   body { --review-panel-top: 50px; }
-  body:has(.icr-panel:not([hidden])) #viewport { margin-bottom: min(360px, 45dvh); }
+  [data-icr-drawer] #viewport { margin-bottom: min(360px, 45dvh); }
   .ic-pref-bar > :first-child { scrollbar-width: none; }
 }
 @media (max-width: 420px) {
@@ -93,7 +93,7 @@ time, #when { color: #51716c; font-variant-numeric: tabular-nums; }
     </div>
   </div>
 </header>
-<main id="viewport">
+<main id="viewport" data-view="play">
   <div id="pan-surface" aria-hidden="true"></div>
   <div id="canvas-stage" lang="zh-CN">
     <!-- Optional flows SVG and style-overview go beside the screens. -->
@@ -146,12 +146,16 @@ time, #when { color: #51716c; font-variant-numeric: tabular-nums; }
 <script>
 const $ = selector => document.querySelector(selector);
 const viewport = $('#viewport'), stage = $('#canvas-stage'), picker = $('#page-picker');
+const viewButtons = document.querySelectorAll('[data-view-button]');
+const prev = $('#prev'), next = $('#next'), zoom = $('#zoom'), playPages = $('[data-play-pages]');
 const pages = [...stage.querySelectorAll('[data-screen-id]')].map(frame => ({
   frame, screen: frame.dataset.screenId, title: frame.dataset.title
 }));
 const canvasGroups = [{ title: '西湖漫步', pages }];
 const state = { view: 'play', screen: pages[0].screen, fitMode: 'all', stop: 'bridge', saved: new Set() };
-const current = () => pages.find(page => page.screen === state.screen);
+const pageById = new Map(pages.map(page => [page.screen, page]));
+const current = () => pageById.get(state.screen);
+let activeFrame;
 
 PrototypePreferences.mount();
 const camera = PrototypeCamera.mount({
@@ -172,24 +176,26 @@ for (const group of canvasGroups) {
 }
 
 function refreshComponents() {
-  review.refresh();
+  review.refresh(state.view === 'play' ? { playScreen: current().frame } : undefined);
 }
 
 function updateToolbar() {
-  for (const button of document.querySelectorAll('[data-view-button]')) {
-    button.setAttribute('aria-pressed', button.dataset.viewButton === state.view);
+  const frame = current().frame;
+  if (activeFrame !== frame) {
+    activeFrame?.classList.remove('active');
+    frame.classList.add('active');
+    activeFrame = frame;
   }
-  for (const page of pages) page.frame.classList.toggle('active', page.screen === state.screen);
-  picker.value = state.screen;
-  $('#prev').disabled = picker.selectedIndex === 0;
-  $('#next').disabled = picker.selectedIndex === pages.length - 1;
-  $('#zoom').hidden = state.view !== 'canvas';
+  if (picker.value !== state.screen) picker.value = state.screen;
+  prev.toggleAttribute('disabled', picker.selectedIndex === 0);
+  next.toggleAttribute('disabled', picker.selectedIndex === pages.length - 1);
   directory.refresh(state.view, state.screen);
 }
 
 function fitCanvasToBounds(bounds, smooth = false) {
   const { left, top, width, height } = bounds;
-  const w = viewport.clientWidth, h = viewport.clientHeight - (innerHeight - $('.dock:not([hidden])').offsetTop);
+  const dock = state.view === 'canvas' ? zoom : playPages;
+  const w = viewport.clientWidth, h = viewport.clientHeight - (innerHeight - dock.offsetTop);
   const limit = state.view === 'canvas' && state.fitMode === 'page' ? 1.5 : 1;
   const scale = Math.min(limit, Math.max(1, w - 24) / width, Math.max(1, h - 24) / height);
   return camera.moveTo({
@@ -209,15 +215,17 @@ function switchView(view, restoredPose = null) {
   camera.setView(view, () => {
     state.view = viewport.dataset.view = view;
     state.fitMode = restoredPose ? 'free' : view === 'canvas' ? 'all' : 'page';
+    for (const button of viewButtons) button.setAttribute('aria-pressed', button.dataset.viewButton === view);
+    zoom.hidden = view !== 'canvas';
     updateToolbar();
     if (restoredPose) camera.moveTo(restoredPose);
     else layoutActiveView();
-  });
+  }, { initial: !activeFrame });
   refreshComponents();
 }
 
 async function locate(screenId, targetId) {
-  const page = pages.find(item => item.screen === screenId);
+  const page = pageById.get(screenId);
   if (!page) return;
   PrototypePreviewHints.clear();
   state.screen = screenId;
@@ -225,20 +233,28 @@ async function locate(screenId, targetId) {
   updateToolbar();
   if (targetId) page.frame.querySelector('[data-proto-el="' + CSS.escape(targetId) + '"]')
     ?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-  await layoutActiveView(true);
+  // Ordinary Play pages share a viewport. Refit on size changes instead of
+  // forcing layout for every selection. A target must be positioned immediately.
+  if (state.view === 'canvas' || targetId) await layoutActiveView(true);
   refreshComponents();
 }
 
-for (const button of document.querySelectorAll('[data-view-button]')) {
+for (const button of viewButtons) {
   button.onclick = () => switchView(button.dataset.viewButton);
 }
 $('#minus').onclick = () => camera.zoomTo(camera.scale / 1.15);
 $('#plus').onclick = () => camera.zoomTo(camera.scale * 1.15);
 $('#fit').onclick = () => { state.fitMode = 'all'; layoutActiveView(true); };
 picker.onchange = () => locate(picker.value);
-$('#prev').onclick = () => locate(pages[picker.selectedIndex - 1].screen);
-$('#next').onclick = () => locate(pages[picker.selectedIndex + 1].screen);
-new ResizeObserver(() => { layoutActiveView(); refreshComponents(); }).observe(viewport);
+prev.onclick = () => locate(pages[picker.selectedIndex - 1].screen);
+next.onclick = () => locate(pages[picker.selectedIndex + 1].screen);
+const resize = new ResizeObserver(entries => {
+  if (state.view === 'canvas' && entries.every(entry => entry.target === stage)) return;
+  layoutActiveView();
+  refreshComponents();
+});
+resize.observe(viewport);
+resize.observe(stage);
 
 const hints = PrototypePreviewHints;
 document.addEventListener('prototype:review-activate', hints.clear);
@@ -258,7 +274,6 @@ function render() {
   $('#place').textContent = stop.querySelector('strong').textContent;
   $('#info').textContent = stop.dataset.info;
   $('#save').setAttribute('aria-pressed', state.saved.has(state.stop));
-  refreshComponents();
 }
 for (const stop of stops) stop.onclick = () => {
   state.stop = stop.dataset.protoEl;
@@ -270,16 +285,17 @@ $('#save').onclick = () => {
   if (state.saved.has(state.stop)) state.saved.delete(state.stop);
   else state.saved.add(state.stop);
   render();
+  refreshComponents();
 };
 
 const saved = camera.rememberView(() => state.screen);
 const link = new URLSearchParams(location.hash.slice(1));
 render();
-if (saved && pages.some(page => page.screen === saved.screen)) {
+if (saved && pageById.has(saved.screen)) {
   state.screen = saved.screen;
   switchView(saved.view, saved.pose);
 } else {
-  state.screen = pages.find(page => page.screen === link.get('page'))?.screen || pages[0].screen;
+  state.screen = pageById.get(link.get('page'))?.screen || pages[0].screen;
   switchView(link.get('view') === 'canvas' ? 'canvas' : 'play');
 }
 </script>

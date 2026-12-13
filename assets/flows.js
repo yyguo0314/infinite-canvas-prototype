@@ -11,11 +11,12 @@ window.PrototypeFlows = (() => {
 
   function visibleRect(node) {
     const rect = node.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
     const style = getComputedStyle(node);
-    return rect.width && rect.height && style.visibility === 'visible' && style.opacity !== '0' ? rect : null;
+    return style.visibility === 'visible' && style.opacity !== '0' ? rect : null;
   }
 
-  function clippedRect(node, screen, screenRect) {
+  function clippedRect(node, screen, screenRect, clips) {
     const rect = visibleRect(node);
     if (!rect) return null;
     const clipped = {
@@ -25,9 +26,15 @@ window.PrototypeFlows = (() => {
       bottom: Math.min(rect.bottom, screenRect.bottom)
     };
     for (let parent = node.parentElement; parent && parent !== screen; parent = parent.parentElement) {
-      const { overflowX, overflowY } = getComputedStyle(parent);
-      if (overflowX === 'visible' && overflowY === 'visible') continue;
-      const box = parent.getBoundingClientRect();
+      let clip = clips?.get(parent);
+      if (clip === undefined) {
+        const { overflowX, overflowY } = getComputedStyle(parent);
+        clip = overflowX === 'visible' && overflowY === 'visible' ? null :
+          { overflowX, overflowY, box: parent.getBoundingClientRect() };
+        clips?.set(parent, clip);
+      }
+      if (!clip) continue;
+      const { overflowX, overflowY, box } = clip;
       if (overflowX !== 'visible') {
         clipped.left = Math.max(clipped.left, box.left);
         clipped.right = Math.min(clipped.right, box.right);
@@ -46,11 +53,7 @@ window.PrototypeFlows = (() => {
     return { left, top, right, bottom, width: right - left, height: bottom - top };
   }
 
-  function resolve(stage, endpoint, screens) {
-    if (screens) {
-      const card = screens.get(String(endpoint.screen));
-      return card ? resolveTarget(card.screen, card.screenRect, endpoint.target) : null;
-    }
+  function resolve(stage, endpoint) {
     const selector = '[data-screen-id="' + CSS.escape(endpoint.screen) + '"]';
     for (const screen of stage.querySelectorAll(selector)) {
       const screenRect = visibleRect(screen);
@@ -59,10 +62,10 @@ window.PrototypeFlows = (() => {
     return null;
   }
 
-  function resolveTarget(screen, screenRect, target) {
+  function resolveTarget(screen, screenRect, target, clips) {
     if (target) {
       const node = screen.querySelector('[data-proto-el="' + CSS.escape(target) + '"]');
-      const rect = node && clippedRect(node, screen, screenRect);
+      const rect = node && clippedRect(node, screen, screenRect, clips);
       if (rect) return { node, rect, screenRect };
     }
     return { node: screen, rect: screenRect, screenRect };
@@ -231,7 +234,8 @@ window.PrototypeFlows = (() => {
     bind(svg, '流程连线', 'Flow connectors', 'aria-label');
     svg.replaceChildren(defs);
 
-    let focused = [], clearTimer, revision = 0, frame = 0, filter = null, onCanvas = true;
+    let focused = [], clearTimer, revision = 0, frame = 0, filter = null;
+    let onCanvas = stage.closest('[data-view]')?.dataset.view !== 'play';
     const pendingScreens = new Set();
     let cards = [];
     const groups = new Set();
@@ -297,7 +301,7 @@ window.PrototypeFlows = (() => {
         buttons.set(name, button);
       }
       bar.append(...buttons.values());
-      bar.hidden = false;
+      bar.hidden = !onCanvas;
     }
 
     function setView(view) {
@@ -330,30 +334,38 @@ window.PrototypeFlows = (() => {
       if (!onCanvas || !routes.length) return;
       const matrix = svg.getScreenCTM()?.inverse();
       if (!matrix || !Number.isFinite(matrix.a)) return;
-      // Full layout reads each screen once. Inner scrolling only moves its controls.
-      const screens = routes === entries ? new Map() : null;
-      if (screens) {
+      // Measure only participating screens on scroll. Resolve the first visible copy
+      // afresh on each draw, since a scenario can replace screens or their controls.
+      const needed = routes === entries ? null : new Set();
+      const screens = new Map(), clips = new Map();
+      if (needed) {
+        for (const { flow } of routes) {
+          needed.add(String(flow.from.screen)).add(String(flow.to.screen));
+        }
+      } else {
         cards = [];
-        for (const screen of stage.querySelectorAll('[data-screen-id]')) {
-          const screenRect = visibleRect(screen);
-          if (!screenRect || screens.has(screen.dataset.screenId)) continue;
-          const bounds = space(screenRect, matrix);
-          screens.set(screen.dataset.screenId, { screen, screenRect, bounds });
-          cards.push(bounds);
-        }
       }
-      const endpoints = new Map();
+      for (const screen of stage.querySelectorAll('[data-screen-id]')) {
+        const id = screen.dataset.screenId;
+        if (screens.has(id) || (needed && !needed.has(id))) continue;
+        const screenRect = visibleRect(screen);
+        if (!screenRect) continue;
+        const bounds = space(screenRect, matrix);
+        screens.set(id, { screen, screenRect, bounds, targets: new Map() });
+        if (!needed) cards.push(bounds);
+        else if (screens.size === needed.size) break;
+      }
       function current(endpoint) {
-        const key = JSON.stringify([endpoint.screen, endpoint.target]);
-        if (!endpoints.has(key)) {
-          const target = resolve(stage, endpoint, screens);
-          if (target) {
-            target.card = screens?.get(String(endpoint.screen)).bounds ?? space(target.screenRect, matrix);
-            target.point = target.rect === target.screenRect ? target.card : space(target.rect, matrix);
-          }
-          endpoints.set(key, target);
+        const card = screens.get(String(endpoint.screen));
+        if (!card) return null;
+        const { screen, screenRect, bounds, targets } = card;
+        if (!targets.has(endpoint.target)) {
+          const target = resolveTarget(screen, screenRect, endpoint.target, clips);
+          target.card = bounds;
+          target.point = target.rect === screenRect ? bounds : space(target.rect, matrix);
+          targets.set(endpoint.target, target);
         }
-        return endpoints.get(key);
+        return targets.get(endpoint.target);
       }
 
       const screenPairs = new Map();
@@ -467,7 +479,7 @@ window.PrototypeFlows = (() => {
     document.addEventListener('prototype:languagechange', scheduleRefresh);
     stage.addEventListener('scroll', scheduleRefresh, { capture: true, passive: true });
     new ResizeObserver(scheduleRefresh).observe(stage);
-    refresh();
+    if (onCanvas) refresh();
     return { refresh, highlight, setView, setFilter, getFilter: () => filter };
   }
 

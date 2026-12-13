@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="../assets/specs.css">
 <link rel="stylesheet" href="../assets/changelog.css">
 <link rel="stylesheet" href="../assets/flows.css">
+<link rel="stylesheet" href="../assets/walkthrough.css">
 <style>
   body { margin: 0; }
   #viewport { height: 400px; }
@@ -30,10 +31,10 @@
     <div data-review-tools></div>
   </div>
   <div data-preferences>
-    <div data-more-tools hidden><div data-review-more></div></div>
+    <div data-more-tools hidden><div data-review-more></div><button class="icw-toggle">Guide</button></div>
   </div>
 </header>
-<main id="viewport">
+<main id="viewport" data-view="play">
   <div id="pan" aria-hidden="true"></div>
   <div id="stage">
     <svg></svg>
@@ -67,12 +68,12 @@ async function run() {
   const locate = () => {};
   PrototypePreferences.mount();
   const review = PrototypeReview.mount({ locate });
-  const specs = PrototypeSpecs.mount({ locate, groups: [{ screen: 'a', title: 'A', rules: [
+  const specs = PrototypeSpecs.mount({ locate, summary: { title: 'Test summary' }, groups: [{ screen: 'a', title: 'A', rules: [
     { target: 'save', title: 'Save', description: 'Save a place', boundary: 'Once' }
   ] }, { screen: 'c', title: 'C', rules: [
     { target: 'back', title: 'Back', description: 'Return', boundary: 'Once' }
   ] }] });
-  PrototypeChangelog.mount({ locate, version: 'v2', items: [
+  const changes = PrototypeChangelog.mount({ locate, version: 'v2', items: [
     { screen: 'a', target: 'save', kind: 'changed', title: 'Save', summary: 'New label' }
   ] });
   const a = { screen: 'a', target: 'save' }, c = { screen: 'c', target: 'back' };
@@ -111,13 +112,13 @@ async function run() {
     flows.setFilter(null);
     directory.refresh('canvas', picker.value);
   };
-  function switchView(view) {
+  function switchView(view, initial = false) {
     camera.setView(view, () => {
       viewport.dataset.view = view;
       $('#zoom').hidden = view !== 'canvas';
       directory.refresh(view, picker.value, flows.getFilter());
       camera.moveTo({ x: 10, y: 70, scale: 1 });
-    });
+    }, { initial });
     flows.setView(view);
     review.refresh();
   }
@@ -125,7 +126,10 @@ async function run() {
     button.onclick = () => switchView(button.dataset.viewButton);
   }
 
-  switchView('play');
+  switchView('play', true);
+  check(!$('.icf-flow-line[d],.icn-section:not([hidden])'), 'Play measured the hidden canvas');
+  check(!$('.ics-rule,.ics-summary-text,.icc-item'), 'Unopened drawers built their lists');
+  check($('.ics-panel') && $('.icc-panel'), 'Missing host panel hooks');
   check(!$('#directory').offsetWidth && picker.offsetWidth && !$('#zoom').offsetWidth, 'Play navigation');
   // Simulate an incoming note without persisting anything in the browser.
   const note = { ...a, kind: 'create', id: 'test', time: 1, text: 'Move', selector: 'a > save', x: .5, y: .5 };
@@ -134,18 +138,25 @@ async function run() {
   }));
   check(!$('.icr-pin') && $('[data-more-tools]').hidden, 'Preview is obstructed');
   $('.ic-more-trigger').click();
+  check(getComputedStyle($('.icw-toggle')).display !== 'none', 'Guide missing in Play');
   $('[data-review-drawer]').click();
   check($('.icr-pin') && !$('.icr-note').open && $('[data-more-tools]').hidden, 'Notes entry');
+  check(getComputedStyle($('.icw-toggle')).display === 'none', 'Guide visible during notes');
   $('.icr-note > summary').click();
   check($('.icr-note').open && !$('.icr-more').open, 'Note disclosure');
   const expanded = $('.icr-note');
+  const firstPin = $('.icr-pin');
   review.refresh();
   check($('.icr-note') === expanded && expanded.open, 'Layout reset the open journal');
+  check($('.icr-pin') === firstPin && document.documentElement.hasAttribute('data-icr-drawer'), 'Layout rebuilt the active pin');
   window.dispatchEvent(new StorageEvent('storage', {
     key: 'prototype-review/v1/review-and-canvas-test/revision',
     newValue: JSON.stringify({ kind: 'revise', id: 'revision', note: note.id, time: 2, text: 'Updated' })
   }));
   check($('.icr-note-text').textContent === 'Updated', 'Journal ignored a cross-tab update');
+  $('.icr-pin').click();
+  check($('.icr-pop textarea').value === 'Updated', 'Pin retained a stale note');
+  $('.icr-pop textarea').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   window.dispatchEvent(new StorageEvent('storage', {
     key: 'prototype-review/v1/review-and-canvas-test/change',
     newValue: JSON.stringify({ kind: 'change', id: 'change', note: note.id, time: 3, version: 'v2',
@@ -156,8 +167,25 @@ async function run() {
   check(!$('.icr-show-change') && !$('.icr-note .icr-primary'), 'Outdated verification actions');
   for (const [key, pin] of [['s', 'ics'], ['c', 'icc'], ['a', 'icr']]) {
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    check(getComputedStyle($('.icw-toggle')).display === 'none', 'Guide visible during ' + key);
+    check(!document.documentElement.hasAttribute('data-icr-drawer'), 'Drawer space not released');
     check($('.' + pin + '-pin') && stage.querySelectorAll('.icr-pin,.ics-pin,.icc-pin').length === 1, key);
+    const tool = { s: specs, c: changes, a: review }[key];
+    const old = $('.' + pin + '-pin');
+    const original = $('[data-proto-el="save"]');
+    const replacement = original.cloneNode(true);
+    original.replaceWith(replacement);
+    tool.refresh();
+    check(!old.isConnected && $('.' + pin + '-pin'), key + ' did not follow a replacement target');
+    replacement.hidden = true;
+    tool.refresh();
+    check(!$('.' + pin + '-pin'), key + ' retained a hidden target');
+    replacement.hidden = false;
+    tool.refresh();
+    check($('.' + pin + '-pin'), key + ' failed to restore a target');
     if (key === 's') {
+      check($('.ics-summary-text').value.includes('Test summary'), 'First-open summary');
+      check(document.querySelectorAll('.ics-rule').length === 2, 'Missing rule rows');
       switchView('canvas');
       specs.refresh();
       const pins = [...stage.querySelectorAll('.ics-pin')];
@@ -169,6 +197,31 @@ async function run() {
   }
   $('[aria-keyshortcuts="A"]').click();
   check(!$('.icr-pin'), 'Lingering badge');
+  for (const key of ['S', 'C', 'A', 'A']) $('[aria-keyshortcuts="' + key + '"]').click();
+  check(document.querySelectorAll('.ics-rule').length === 2 &&
+    document.querySelectorAll('.icc-item').length === 1, 'Reopening duplicated drawer rows');
+
+  // Scope a selection refresh to Play, but keep event replay and Canvas global.
+  const labels = [pages[0], pages[2]].map(({ frame, screen }) => {
+    const node = document.createElement('span');
+    node.dataset.editable = 'label';
+    node.textContent = 'Original';
+    frame.append(node);
+    const id = 'edit-' + screen;
+    window.dispatchEvent(new StorageEvent('storage', {
+      key: 'prototype-review/v1/review-and-canvas-test/' + id,
+      newValue: JSON.stringify({ id, screen, kind: 'edit', target: 'label', time: 4,
+        changes: [{ type: 'text', before: 'Original', after: screen }] })
+    }));
+    return node;
+  });
+  check(labels[1].textContent === 'c', 'Cross-tab edit missed hidden screen');
+  labels.forEach(label => { label.textContent = 'Original'; });
+  review.refresh({ playScreen: pages[0].frame });
+  check(labels[0].textContent === 'a' && labels[1].textContent === 'Original', 'Play replay scope');
+  review.refresh();
+  check(labels[1].textContent === 'c', 'Global replay lost a hidden label');
+  labels.forEach(label => label.remove());
 
   const scroller = $('[data-scroll-key]'), input = $('section input');
   input.value = 'draft';
@@ -183,6 +236,27 @@ async function run() {
   const paths = [...document.querySelectorAll('.icf-flow-line')];
   const centers = paths.map(path => path.getPointAtLength(path.getTotalLength() / 2).y);
   check(centers.some(y => y < 0) && centers.some(y => y > 180), 'Reciprocal paths cross the middle screen');
+  const firstScreen = pages[0].frame;
+  const endpoint = $('[data-proto-el="save"]');
+  // A detour anchors at the card corners regardless of inner scrolling.
+  pages[1].frame.style.visibility = 'hidden';
+  scroller.prepend(endpoint);
+  scroller.scrollTop = 0;
+  flows.refresh();
+  await tick();
+  const route = () => paths.map(path => path.getAttribute('d')).join('|');
+  const beforeScroll = route();
+  scroller.scrollTop = 80;
+  await tick();
+  await tick();
+  const afterScroll = route();
+  flows.refresh();
+  check(afterScroll !== beforeScroll, 'Clipped endpoint did not move to the card');
+  check(afterScroll === route(), 'Scroll and full route geometry differ');
+  pages[1].frame.style.removeProperty('visibility');
+  firstScreen.prepend(endpoint);
+  scroller.scrollTop = offset;
+  flows.refresh();
   const open = () => $('.icn-toggle').click();
   check($('#directory').offsetWidth && !picker.offsetWidth && !$('.icf-filter'), 'Duplicate navigation');
   const [outbound, back] = document.querySelectorAll('.icn-panel h3 button');
