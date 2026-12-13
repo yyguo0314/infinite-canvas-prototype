@@ -29,8 +29,65 @@ function fails(pattern, ...args) {
   assert.ifError(result.error);
   assert.equal(result.status, 1);
   assert.equal(result.stdout, '');
-  assert.match(result.stderr, pattern);
+  for (const re of [pattern].flat()) assert.match(result.stderr, re);
 }
+
+const core = ['preferences.css', 'preferences.js', 'camera.css', 'camera.js', 'review.css', 'review.js'];
+
+function bundled(t, names) {
+  const file = fixture(t, names.map(name => name.endsWith('.css')
+    ? `<style>\n/* @inline:assets/${name} */\n</style>`
+    : `<script>\n// @inline:assets/${name}\n</script>`).join('\n'));
+  run(file);
+  return file;
+}
+
+test('--check --require-core accepts the core alone or with complete optional pairs and still checks content', t => {
+  run('--check', '--require-core', bundled(t, core));
+  const file = bundled(t, [...core, 'flows.css', 'flows.js']);
+  run('--check', '--require-core', file);
+  const stale = fs.readFileSync(file, 'utf8').replace('flows.js\n', 'flows.js\nstale\n');
+  fs.writeFileSync(file, stale);
+  fails(/assets\/flows\.js is out of sync/, '--check', '--require-core', file);
+  assert.equal(fs.readFileSync(file, 'utf8'), stale);
+});
+
+test('--require-core detects a deleted block that plain --check cannot see', t => {
+  const file = bundled(t, core);
+  const partial = fs.readFileSync(file, 'utf8').replace(
+    /\/\/ @inline:assets\/review\.js\n[\s\S]*?\/\/ @end-inline:assets\/review\.js\n/, '');
+  fs.writeFileSync(file, partial);
+  run('--check', file);
+  fails(/Missing core asset: assets\/review\.js/, '--check', '--require-core', file);
+  assert.equal(fs.readFileSync(file, 'utf8'), partial);
+});
+
+test('--require-core lists every missing core asset even when no blocks remain', t => {
+  fails(core.map(name => new RegExp('Missing core asset: assets/' + name.replace('.', '\\.'))),
+    '--check', '--require-core', fixture(t, '<main></main>'));
+});
+
+test('--require-core reports missing optional CSS and JS together, while plain --check permits partials', t => {
+  const file = bundled(t, [...core, 'flows.js', 'specs.css']);
+  run('--check', file);
+  fails([/Missing paired asset: assets\/flows\.css/, /Missing paired asset: assets\/specs\.js/],
+    '--check', '--require-core', file);
+});
+
+test('--require-core rejects duplicate core and optional blocks only in strict mode', t => {
+  const file = bundled(t, [...core, 'review.js', 'flows.css', 'flows.js', 'flows.css']);
+  run('--check', file);
+  fails([/duplicate inline asset: assets\/review\.js/, /duplicate inline asset: assets\/flows\.css/],
+    '--check', '--require-core', file);
+});
+
+test('--require-core is only an option of --check', t => {
+  const file = fixture(t, '<script>\n// @inline:assets/review.js\n</script>');
+  fails(/Usage/, '--require-core', file);
+  fails(/Usage/, '--view', '--require-core', file);
+  fails(/Usage/, '--check', '--require-core');
+  fails(/Usage/, '--check', '--require-core', file, '--out', file + '.out');
+});
 
 test('sync expands adjacent placeholders, preserves CRLF and repairs stale content', t => {
   const source = '<script>\r\n// @inline:assets/preferences.js\r\n// @inline:assets/camera.js\r\n</script>';

@@ -7,9 +7,11 @@ on:
       - 'v[0-9]+.[0-9]+.[0-9]+'
     paths:
       - SKILL.md
+      - references/**
       - assets/**
       - scripts/inline-assets.mjs
       - scripts/package-skill.sh
+      - tests/inline-assets.test.mjs
       - .github/workflows/release.yml
   workflow_dispatch:
 
@@ -43,6 +45,7 @@ jobs:
       - name: Build and validate
         run: |
           for file in assets/*.js scripts/inline-assets.mjs; do node --check "$file"; done
+          node --test tests/inline-assets.test.mjs
           sh scripts/package-skill.sh
           sh scripts/package-skill.sh --check
 

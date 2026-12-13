@@ -13,26 +13,70 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 package="$work/expected/$name"
-mkdir -p "$package/assets" "$package/scripts"
+mkdir -p "$package/assets" "$package/references" "$package/scripts"
 cp SKILL.md "$package/"
 cp assets/*.js assets/*.css assets/icon.svg "$package/assets/"
+cp references/*.md "$package/references/"
 cp scripts/inline-assets.mjs "$package/scripts/"
 
 if [ "${1-}" = --check ]; then
   unzip -qo "$archive" -d "$work/actual"
   diff -r "$work/expected" "$work/actual"
-  # Exercise the packaged bundler with the components referenced by the skill.
+  # Resolve links from each document inside the extracted package, including on
+  # case-insensitive filesystems. Multiple references need just one test block.
   cd "$work/actual/$name"
   node --input-type=module > "$work/check.html" <<'NODE'
-import { readFileSync } from 'node:fs';
-const links = readFileSync('SKILL.md', 'utf8').matchAll(/\]\((assets\/[^)]+\.(?:css|js))\)/g);
-for (const [, file] of links) {
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
+function* links(doc) {
+  // Ignore code examples. Include inline links, images and reference definitions.
+  const markdown = readFileSync(doc, 'utf8')
+    .replace(/^ *(`{3,}|~{3,}).*\n[\s\S]*?^ *\1 *$/gm, '')
+    .replace(/`[^`\n]*`/g, '');
+  const destinations = /(?:\]\(|^ {0,3}\[[^\]\n]+\]:)\s*(?:<([^>\n]+)>|((?:[^\s()]|\([^()\s]*\))+))/gm;
+  for (const [, angle, plain] of markdown.matchAll(destinations)) yield angle || plain;
+  const html = /<(?:a|img)\b[^>]*?\b(?:href|src)\s*=\s*["']([^"']+)["']/gi;
+  for (const [, target] of markdown.matchAll(html)) yield target;
+}
+
+const files = new Set(['SKILL.md']);
+for (const dir of ['assets', 'references', 'scripts']) {
+  for (const name of readdirSync(dir)) files.add(join(dir, name));
+}
+const referenced = new Set();
+const problems = [];
+for (const doc of files) {
+  if (!doc.endsWith('.md')) continue;
+  for (const link of links(doc)) {
+    const target = link.split(/[?#]/, 1)[0];
+    if (!target || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target)) continue;
+    const path = decodeURIComponent(target);
+    const file = path.startsWith('/') ? path : join(dirname(doc), path);
+    if (!files.has(file)) problems.push(`${doc}: missing package link target: ${target}`);
+    else referenced.add(file);
+  }
+}
+for (const file of files) {
+  if (!/^assets\/.*\.(css|js)$/.test(file)) continue;
+  if (!referenced.has(file)) {
+    problems.push(`Unreferenced asset: ${file}`);
+    continue;
+  }
   if (file.endsWith('.css')) console.log(`<style>\n/* @inline:${file} */\n</style>`);
   else console.log(`<script>\n// @inline:${file}\n</script>`);
 }
+if (problems.length) {
+  console.error(problems.join('\n'));
+  process.exitCode = 1;
+}
 NODE
   node scripts/inline-assets.mjs "$work/check.html"
-  node scripts/inline-assets.mjs --check "$work/check.html"
+  node scripts/inline-assets.mjs --check --require-core "$work/check.html"
+  node scripts/inline-assets.mjs --view "$work/check.html" > "$work/view.txt"
+  for file in assets/*.css assets/*.js; do
+    grep -Fq "[@inline:$file," "$work/view.txt" || { echo "Missing --view fold: $file" >&2; exit 1; }
+  done
   exit
 fi
 
@@ -40,8 +84,9 @@ fi
   cd "$work/expected"
   export TZ=UTC LC_ALL=C
   # Normalize timestamps, permissions and file order across checkouts.
-  chmod 644 "$name/SKILL.md" "$name"/assets/* "$name"/scripts/*
-  touch -t 200001010000 "$name/SKILL.md" "$name"/assets/* "$name"/scripts/*
-  zip -qX "$work/$name.zip" "$name/SKILL.md" "$name"/assets/* "$name"/scripts/*
+  set -- "$name/SKILL.md" "$name"/assets/* "$name"/references/* "$name"/scripts/*
+  chmod 644 "$@"
+  touch -t 200001010000 "$@"
+  zip -qX "$work/$name.zip" "$@"
 )
 mv "$work/$name.zip" "$archive"

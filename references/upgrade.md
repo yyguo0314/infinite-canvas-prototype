@@ -1,0 +1,54 @@
+# Upgrading existing prototypes（旧原型迁移）
+
+## Inspect before editing
+
+1. First run `node scripts/inline-assets.mjs --view <file> [--lines N|START-END]` from the skill directory. Use the original HTML path. Omit the optional range for a compact overview.
+2. Find the affected host markup, state, handlers, selectors and component boundaries. Repeat with `--lines 40-95` or `--lines 120` for local context. Numbers refer to the original UTF-8 file. A range inside a fold returns its summary.
+3. Preserve an original copy before migration. Patch the actual host source locally. Never write the view back to the file. It folds managed blocks, large data scripts, long data URIs and long lines. Keep embedded payloads intact.
+4. Unmarked legacy HTML is readable with `--view`. Invalid markers anywhere can stop the view. Use the reported line to inspect and repair only the broken boundaries, then rerun `--view` before continuing.
+
+## Preserve identity and storage
+
+- Keep the same `<html data-prototype-id="…">`, storage origin, screen IDs, surviving `data-proto-el` targets, `data-selector` values and `data-editable` keys. For local files use the original browser profile and file path. A backup or `--out` copy can have a different history.
+- Inspect the old review handlers, storage keys and event format before replacing them. Connect any saved legacy data before switching storage. Preserve existing event IDs, note links, edits, deletions and verdicts. Never clear the journal to make an upgrade pass.
+- Current review stores one event per key under `prototype-review/v1/` plus the encoded prototype ID and a slash. Keep compatible records in place. Preserve unreadable originals and verify migrated history against a copy. If storage is unavailable, copy the history before closing the page.
+- Historical `color` edits remain readable in full history. Replay only text edits and include only text changes in the direct edit log for AI. Request new visual changes through notes.
+- Keep the tab's view record separate from review history and product data. Use [camera restoration](wiring.md#camera) once before first layout. Keep the original Chinese tool defaults in mind when upgrading files that lacked preference assets.
+
+## Replace managed blocks safely
+
+For existing code, identify the exact extent of each component. Enclose **only that component** in both matching markers before running the [bundler](../scripts/inline-assets.mjs).
+
+```html
+<style>
+/* @inline:assets/camera.css */
+/* existing camera CSS */
+/* @end-inline:assets/camera.css */
+</style>
+<script>
+// @inline:assets/camera.js
+// existing camera JS
+// @end-inline:assets/camera.js
+</script>
+```
+
+- Move host initialization, business logic, IDs and images outside managed blocks. The sync replaces everything between the markers. Do not wrap mixed application code.
+- For new pairs use the [opening placeholders in load order](wiring.md#inline-assets). A bare marker cannot precede old code. Remove duplicates and repair mismatched, nested or crossed blocks before syncing. Avoid literal closing tags in assets.
+- Inline preferences in the head before first paint. Load remaining scripts after markup. Replace old review handlers and mount each component once, with review before specs and changelog.
+
+## Replace obsolete host controls
+
+- **Camera.** Remove old grid, pointer capture, pan, wheel, animation and stage transform handlers and CSS transform transitions. Drop legacy minimum scales, minus-button redirects to Fit and resize handlers that reset manual zoom. The compatibility method `setFitScale()` no longer limits zoom. Restore a saved free pose without animation or a subsequent auto-fit.
+- **Toolbar.** Use the [one-line toolbar slots](wiring.md#preferences). Remove fixed-width groups, hard-coded tool colors and old component overrides. Older hosts without new slots retain inline review buttons. Move existing review secondary actions, guide and size slots into More tools, with exactly one of each slot. Keep Settings independent and outside the scrolling strip.
+- **Play.** Replace segmented scenario buttons with one native select when scenarios apply. Keep stable option values, include custom states and sync the selection on changes, guide preparation and retry. Use the one bottom page picker with previous/next. Remove redundant page navigators.
+- **Canvas.** Remove the standalone flow bar, `filterContainer` binding, old filter callbacks and reserved space. Filter via [directory groups](wiring.md#canvas-directory). Fit restores all routes. Omit a separate All button. Leave only zoom controls and Fit in the Canvas footer.
+
+## Embedded screens
+
+- Below 29% in Canvas, keep a thumbnail hit layer above iframes so wheel events reach the camera. Preserve product scrolling at normal scales and in Play. When forwarding wheel input through a review overlay, skip `event.defaultPrevented` events already handled by the camera.
+- Forward click fallthrough inside the embedded screen as well as the Play margin. With proxy elements call `PrototypePreviewHints.show(surface, selector, accepts)`. The optional third argument receives each proxy and should check that its source control is reachable in the embedded document. Run this check on hint requests, outside the scroll loop.
+- Clear hints on actions, scrolling, page changes and review activation. Keep real product and review actions operative. Apply the gesture exclusions in [review](wiring.md#review), [flows](wiring.md#flows), [requirements](wiring.md#requirements) and [changelog](wiring.md#changelog) as applicable.
+
+## Verify the migration
+
+Sync the original file, run `node scripts/inline-assets.mjs --check --require-core <file>` and follow the [delivery checklist](verification.md). Reopen at the original path and check history, text replay and the main flow. One click or wheel gesture must produce one response. For a feedback revision also follow the [iteration workflow](../SKILL.md#iteration-workflow).

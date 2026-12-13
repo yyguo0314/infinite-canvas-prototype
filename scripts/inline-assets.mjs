@@ -36,11 +36,31 @@ function inlineMarkers(lines) {
   return marks;
 }
 
-function sync(source, check) {
+function checkComponents(marks, differences) {
+  const core = ['preferences', 'camera', 'review'];
+  const components = new Set(core);
+  const seen = new Set();
+  for (const { name, index, end } of marks) {
+    if (end) continue;
+    if (seen.has(name)) differences.push(`Line ${index + 1}: duplicate inline asset: assets/${name}`);
+    seen.add(name);
+    components.add(name.slice(0, name.lastIndexOf('.')));
+  }
+  for (const component of components) {
+    for (const ext of ['css', 'js']) {
+      const name = `${component}.${ext}`;
+      if (!seen.has(name)) {
+        differences.push(`Missing ${core.includes(component) ? 'core' : 'paired'} asset: assets/${name}`);
+      }
+    }
+  }
+}
+
+function sync(source, check, requireCore) {
   // Keep original line endings, including the last line without a newline.
   const lines = source.split(/(?<=\n)/);
   const marks = inlineMarkers(lines);
-  if (!marks.length) throw Error('No inline markers found');
+  if (!marks.length && !requireCore) throw Error('No inline markers found');
 
   const output = [], differences = [];
   let cursor = 0;
@@ -75,6 +95,7 @@ function sync(source, check) {
       cursor = index + 1;
     }
   }
+  if (requireCore) checkComponents(marks, differences);
   if (check && differences.length) throw Error(differences.join('\n'));
   return output.join('') + lines.slice(cursor).join('');
 }
@@ -198,7 +219,7 @@ function readSource(file) {
 }
 
 function main(args) {
-  const usage = 'Usage: node scripts/inline-assets.mjs <input.html> [--out <output.html>] | --check <input.html> | --view <input.html> [--lines N|START-END]';
+  const usage = 'Usage: node scripts/inline-assets.mjs <input.html> [--out <output.html>] | --check [--require-core] <input.html> | --view <input.html> [--lines N|START-END]';
   if (args[0] === '--view') {
     const [, input, flag, value] = args;
     if (!input || input.startsWith('-') || (args.length !== 2 && (flag !== '--lines' || args.length !== 4))) {
@@ -210,9 +231,11 @@ function main(args) {
   }
 
   const check = args[0] === '--check';
-  const input = args[check ? 1 : 0];
+  const requireCore = check && args[1] === '--require-core';
+  const inputIndex = requireCore ? 2 : check ? 1 : 0;
+  const input = args[inputIndex];
   const out = !check && args[1] === '--out' && args[2];
-  const expected = check ? 2 : out ? 3 : 1;
+  const expected = out ? 3 : inputIndex + 1;
   if (!input || input.startsWith('-') || args.length !== expected || (out && out.startsWith('-'))) {
     throw Error(usage);
   }
@@ -220,7 +243,7 @@ function main(args) {
   const dest = out ? path.resolve(out) : file;
   if (out && fs.existsSync(dest) && fs.realpathSync(dest) === file) throw Error('--out must differ from the input');
   const source = readSource(file);
-  const result = sync(source, check);
+  const result = sync(source, check, requireCore);
   if (check || (!out && source === result)) return;
 
   const temp = dest + '.' + process.pid + '.tmp';
