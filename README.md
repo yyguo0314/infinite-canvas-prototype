@@ -93,6 +93,22 @@ node scripts/inline-assets.mjs templates/starter.html --out prototype.html
 node scripts/inline-assets.mjs --check --require-core prototype.html
 ```
 
+### Read only the code you need
+
+Run one [read-only query](references/upgrade.md#inspect-before-editing) from the skill directory. With no extra options, `--view` lists screen IDs and source lines. If you know the target, go straight to it.
+
+```sh
+node scripts/inline-assets.mjs --view prototype.html
+node scripts/inline-assets.mjs --view prototype.html --screen detail
+node scripts/inline-assets.mjs --view prototype.html --element save
+node scripts/inline-assets.mjs --view prototype.html --screen detail --element save
+node scripts/inline-assets.mjs --view prototype.html --notes feedback.md
+```
+
+Save the **Copy for AI** Markdown as `feedback.md`. The query locates code. Check the original feedback before editing. For ambiguous or dynamic references, use the source line numbers from the result, e.g. `--lines 1048-1056` or `--lines 1054`. Use `--full` for the previous folded view. Never overwrite the HTML with query output.
+
+### Sync embedded assets
+
 [`scripts/inline-assets.mjs`](scripts/inline-assets.mjs) uses only built-in Node.js modules. No `npm install` is needed. It syncs code from [`assets/`](assets/) only inside matching `@inline` / `@end-inline` blocks. Wrap existing inline code in both markers before syncing. Keep prototype logic, stable IDs, and embedded images outside these blocks.
 
 For a new prototype, place each placeholder on its own line inside a dedicated `<style>` or `<script>` tag. The first run expands empty placeholders and adds the matching `@end-inline` markers.

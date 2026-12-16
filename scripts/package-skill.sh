@@ -74,13 +74,17 @@ if (problems.length) {
 NODE
   node scripts/inline-assets.mjs "$work/check.html"
   node scripts/inline-assets.mjs --check --require-core "$work/check.html"
-  node scripts/inline-assets.mjs --view "$work/check.html" > "$work/view.txt"
+  node scripts/inline-assets.mjs --view "$work/check.html" --full > "$work/view.txt"
   for file in assets/*.css assets/*.js; do
     grep -Fq "[@inline:$file," "$work/view.txt" || { echo "Missing --view fold: $file" >&2; exit 1; }
   done
   node scripts/inline-assets.mjs templates/starter.html --out "$work/starter.html"
   node scripts/inline-assets.mjs --check --require-core "$work/starter.html"
-  node scripts/inline-assets.mjs --view "$work/starter.html" > "$work/starter.txt"
+  node scripts/inline-assets.mjs --view "$work/starter.html" --full > "$work/starter.txt"
+  node scripts/inline-assets.mjs --view "$work/starter.html" > "$work/index.txt"
+  grep -q ' detail ' "$work/index.txt"
+  node scripts/inline-assets.mjs --view "$work/starter.html" --screen detail --element save > "$work/target.txt"
+  grep -q 'data-proto-el="save"' "$work/target.txt"
   # Strict mode checks pairing, but cannot detect a wholly missing optional pair.
   for component in canvas-nav preview-hints; do
     grep -Fq "[@inline:assets/$component.js," "$work/starter.txt" || { echo "Missing starter component: $component" >&2; exit 1; }

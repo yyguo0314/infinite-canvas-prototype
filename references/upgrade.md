@@ -2,10 +2,33 @@
 
 ## Inspect before editing
 
-1. First run `node scripts/inline-assets.mjs --view <file> [--lines N|START-END]` from the skill directory. Use the original HTML path. Omit the optional range for a compact overview.
-2. Find the affected host markup, state, handlers, selectors and component boundaries. Repeat with `--lines 40-95` or `--lines 120` for local context. Numbers refer to the original UTF-8 file. A range inside a fold returns its summary.
-3. Preserve an original copy before migration. Patch the actual host source locally. Never write the view back to the file. It folds managed blocks, large data scripts, long data URIs and long lines. Keep embedded payloads intact.
-4. Unmarked legacy HTML is readable with `--view`. Invalid markers anywhere can stop the view. Use the reported line to inspect and repair only the broken boundaries, then rerun `--view` before continuing.
+Run `node scripts/inline-assets.mjs --view <file>` from the skill directory on the original
+UTF-8 HTML. Append the narrowest known query first. This never executes or changes the prototype.
+
+| Append | Use for |
+| --- | --- |
+| No options | Discover screen IDs and original line numbers |
+| `--screen detail` | Locate a screen by ID |
+| `--element save` | Look up a control by ID |
+| `--screen detail --element save` | Disambiguate a control shared by several screens |
+| `--notes feedback.md` | Locate annotation targets and recognizable direct edits in the **Copy for AI** Markdown export |
+| `--lines 1054` or `--lines 1048-1056` | Substitute the original line numbers from a match |
+| `--full` | Inspect the full folded file when necessary |
+
+- Use stable [starter](../templates/starter.html) IDs (`data-screen-id`, `data-proto-el`,
+  `data-editable`). The index recognizes HTML screens and common renderer maps and route
+  catalogs. Computed IDs and embedded apps may yield only references or possible actions.
+  Check the screen, selector, state, handler, styles and callers of shared renderers.
+  For clipped or ambiguous results, follow the original line numbers with `--lines`.
+  Verify computed targets in the rendered scenario before editing.
+- `--notes` merges overlapping source lines and flags misses. Read the original export
+  for feedback, scope, edits and exact IDs. For pasted feedback, query the screen and
+  control directly. A missing target never authorizes dropping a note.
+- Back up before migration. Patch the source, preserving embedded data. Never write view
+  output back. Even `--full` folds managed blocks, large data scripts, data URIs and long
+  lines. A range inside a fold returns its summary.
+- Unmarked files work. Small files without recognizable screens may default to folded text.
+  Invalid markers anywhere can stop a query. Repair only the reported boundaries and retry.
 
 ## Preserve identity and storage
 

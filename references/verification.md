@@ -5,7 +5,7 @@ Use disposable review data for destructive checks or simulated verdicts. Never r
 
 ## File and product behavior
 
-- [ ] For existing files, start with `node scripts/inline-assets.mjs --view <file> [--lines N|START-END]`. Sync with `node scripts/inline-assets.mjs <file>` and require exit 0 from `node scripts/inline-assets.mjs --check --require-core <file>`. For `--out`, check the output path.
+- [ ] For existing HTML, confirm the [targeted view](upgrade.md#inspect-before-editing) matches the intended screen and control. Check uncertain targets in the rendered scenario. Sync with `node scripts/inline-assets.mjs <file>` and require exit 0 from `node scripts/inline-assets.mjs --check --require-core <file>`. For `--out`, check the output path.
 - [ ] Open offline in a fresh tab without cached dependencies. Verify images, fonts, scripts and styles. Exercise the main flow, every actionable button, form drafts, filters, selections and dependent screens. Use realistic copy and in-page messages and confirmations.
 - [ ] Check that startup leaves every menu, drawer, guide and review mode closed. Compare the toolbar with the [starter](../templates/starter.html). On desktop, check the brand, Pages and segmented view switch on the left, with Edit, Annotate, key hints, More tools and Settings on the right. On phones keep one row with Pages and all actions reachable.
 

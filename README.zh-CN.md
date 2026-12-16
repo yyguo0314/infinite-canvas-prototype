@@ -93,6 +93,22 @@ node scripts/inline-assets.mjs templates/starter.html --out prototype.html
 node scripts/inline-assets.mjs --check --require-core prototype.html
 ```
 
+### 局部读取原型
+
+在技能目录中按需选择一条[只读查询](references/upgrade.md#inspect-before-editing)。单独使用 `--view` 可查看页面 ID 和源码行号。已知目标时直接查页面、控件或批注即可。
+
+```sh
+node scripts/inline-assets.mjs --view prototype.html
+node scripts/inline-assets.mjs --view prototype.html --screen detail
+node scripts/inline-assets.mjs --view prototype.html --element save
+node scripts/inline-assets.mjs --view prototype.html --screen detail --element save
+node scripts/inline-assets.mjs --view prototype.html --notes feedback.md
+```
+
+将「复制给 AI」导出的 Markdown 保存为 `feedback.md`。`--notes` 仅定位代码，修改前请核对反馈原文。遇到同名控件或动态生成的标识，可按查询结果中的原始行号补读，例如 `--lines 1048-1056` 或 `--lines 1054`。加 `--full` 可查看旧版的完整折叠视图。请勿用查询结果覆盖原文件。
+
+### 同步内嵌资源
+
 [`scripts/inline-assets.mjs`](scripts/inline-assets.mjs) 仅使用 Node.js 内置模块，无需 `npm install`。脚本只将 [`assets/`](assets/) 中的代码同步到带有成对 `@inline` / `@end-inline` 标记的块中。已有内嵌代码需先用这两个标记成对包裹。业务逻辑、稳定标识和内嵌图片应放在标记块外。
 
 新建原型时，在独立的 `<style>` 或 `<script>` 标签中逐行放置占位符。首次运行会展开空占位符，并自动补齐匹配的 `@end-inline` 结束标记。
