@@ -21,34 +21,12 @@ body {
 }
 #canvas-stage { display: flex; width: max-content; gap: 100px; }
 [data-view="play"] [data-screen-id]:not(.active) { display: none; }
-.dock:not([hidden]) {
-  position: fixed; bottom: calc(12px + env(safe-area-inset-bottom)); left: 12px;
-  display: flex; align-items: center; gap: 4px; padding: 4px;
-  color-scheme: var(--ic-scheme); color: var(--ic-ink); background: var(--ic-surface);
-  border: 1px solid var(--ic-border); border-radius: 12px; font: 600 14px system-ui, sans-serif;
-}
-.dock[data-play-pages] { left: 50%; transform: translateX(-50%); }
-.dock :is(button, select) {
-  min-width: 34px; height: 34px; padding: 0 8px; border: 0; border-radius: 8px;
-  color: inherit; background: transparent; font: inherit; cursor: pointer;
-}
-.dock button:disabled { opacity: .4; cursor: default; }
-.dock button:enabled:hover { background: var(--ic-hover); }
-#page-picker { max-width: 54vw; background: var(--ic-track); }
-#zoom-value { min-width: 4em; text-align: center; font-variant-numeric: tabular-nums; }
 @media (min-width: 671px) {
   [data-icr-drawer] #viewport { margin-right: 370px; }
 }
 @media (max-width: 670px) {
   body { --review-panel-top: 50px; }
   [data-icr-drawer] #viewport { margin-bottom: min(360px, 45dvh); }
-  .ic-pref-bar > :first-child { scrollbar-width: none; }
-}
-@media (max-width: 420px) {
-  :root:lang(en) [data-view-button] .prefix { display: none; }
-  .ic-pref-bar:has([data-more-tools]) :is(.icn-toggle, [data-view-button], [data-review-tools] > button) {
-    padding-inline: 4px; font-size: 12px;
-  }
 }
 
 /* Product styles and copy stay independent of the tools. */
@@ -80,9 +58,29 @@ time, #when { color: #51716c; font-variant-numeric: tabular-nums; }
 <body>
 <header class="ic-pref-bar">
   <div class="cs-toolbar">
+    <div class="ic-brand">
+      <svg viewBox="0 0 28 28" aria-hidden="true">
+        <circle cx="14" cy="14" r="14" fill="#e2efe7"/>
+        <circle cx="18" cy="9" r="4" fill="#ee8055"/>
+        <path d="M1 19Q6 8 14 15T27 19A14 14 0 0 1 1 19" fill="#4b8175"/>
+        <path d="M4 22Q14 21 25 16" fill="none" stroke="#e2efe7" stroke-width="1.5"/>
+      </svg>
+      <strong>西湖漫步</strong>
+    </div>
     <div id="directory" hidden></div>
-    <button data-view-button="canvas" aria-label="无限画布" data-ui-aria-en="Infinite Canvas"><span class="prefix" data-ui-en="Infinite ">无限</span><span data-ui-en="Canvas">画布</span></button>
-    <button data-view-button="play" data-ui-en="Play">预览</button>
+    <div class="ic-views" role="group" aria-label="视图" data-ui-aria-en="View">
+      <button type="button" data-view-button="canvas" aria-pressed="false" aria-label="无限画布" data-ui-aria-en="Infinite Canvas">
+        <svg viewBox="0 0 18 18" aria-hidden="true">
+          <rect x="2" y="2" width="5.5" height="5.5" rx="1"/><rect x="10.5" y="2" width="5.5" height="5.5" rx="1"/>
+          <rect x="2" y="10.5" width="5.5" height="5.5" rx="1"/><rect x="10.5" y="10.5" width="5.5" height="5.5" rx="1"/>
+        </svg>
+        <span><span class="ic-view-prefix" data-ui-en="Infinite ">无限</span><span data-ui-en="Canvas">画布</span></span>
+      </button>
+      <button type="button" data-view-button="play" aria-pressed="true">
+        <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 2.8 15 9 4 15.2z"/></svg>
+        <span data-ui-en="Play">预览</span>
+      </button>
+    </div>
     <div data-review-tools></div>
   </div>
   <div data-preferences>
@@ -125,13 +123,17 @@ time, #when { color: #51716c; font-variant-numeric: tabular-nums; }
     </section>
   </div>
 </main>
-<div id="zoom" class="dock" hidden>
-  <button id="minus" aria-label="缩小" data-ui-aria-en="Zoom out">−</button>
-  <span id="zoom-value"></span>
-  <button id="plus" aria-label="放大" data-ui-aria-en="Zoom in">+</button>
-  <button id="fit" data-ui-en="Fit">全览</button>
+<div id="zoom" class="ic-zoom" role="group" aria-label="画布缩放" data-ui-aria-en="Canvas zoom" hidden>
+  <button type="button" id="minus" aria-label="缩小" data-ui-aria-en="Zoom out">−</button>
+  <button type="button" id="zoom-value" title="恢复 100%" data-ui-title-en="Reset to 100%">100%</button>
+  <button type="button" id="plus" aria-label="放大" data-ui-aria-en="Zoom in">+</button>
+  <span class="ic-zoom-divider" aria-hidden="true"></span>
+  <button type="button" id="fit">
+    <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 6V2.5H6m6 0h3.5V6m0 6v3.5H12m-6 0H2.5V12"/></svg>
+    <span data-ui-en="Fit">全览</span>
+  </button>
 </div>
-<div data-play-pages class="dock" hidden>
+<div data-play-pages class="ic-play-pages" hidden>
   <button id="prev" aria-label="上一页" data-ui-aria-en="Previous page">‹</button>
   <select id="page-picker" aria-label="切换页面" data-ui-aria-en="Switch screen"></select>
   <button id="next" aria-label="下一页" data-ui-aria-en="Next page">›</button>
@@ -243,6 +245,7 @@ for (const button of viewButtons) {
   button.onclick = () => switchView(button.dataset.viewButton);
 }
 $('#minus').onclick = () => camera.zoomTo(camera.scale / 1.15);
+$('#zoom-value').onclick = () => camera.zoomTo(1);
 $('#plus').onclick = () => camera.zoomTo(camera.scale * 1.15);
 $('#fit').onclick = () => { state.fitMode = 'all'; layoutActiveView(true); };
 picker.onchange = () => locate(picker.value);

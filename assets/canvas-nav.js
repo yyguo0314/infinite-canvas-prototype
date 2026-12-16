@@ -46,19 +46,21 @@ window.PrototypeCanvasNav = (() => {
       if (!families.has(group.flowGroup)) families.set(group.flowGroup, []);
       families.get(group.flowGroup).push(group);
     }
+    const headings = [];
     function heading(title, group, nested = false) {
       const node = document.createElement(nested ? 'h4' : 'h3');
+      const label = document.createElement('span');
+      label.textContent = title;
       if (locateGroup) {
         const buttonNode = button(title, 'icn-group', () => {
+          if (view !== 'canvas') return;
           const bounds = sectionBounds(group.pages);
           setOpen(false, true);
           if (bounds) locateGroup(bounds, group);
         });
         buttonNode.dataset.flowGroup = group.flowGroup || group.title;
-        node.append(buttonNode);
+        headings.push({ node, label, buttonNode, nested });
       } else {
-        const label = document.createElement('span');
-        label.textContent = title;
         node.append(label);
       }
       return node;
@@ -96,7 +98,6 @@ window.PrototypeCanvasNav = (() => {
       panel.append(section);
       return { pages, frame };
     });
-    const headings = panel.querySelectorAll('h3 .icn-group');
     let currentRows, currentFilter;
 
     function setOpen(open, restoreFocus = false) {
@@ -122,15 +123,16 @@ window.PrototypeCanvasNav = (() => {
     }
 
     function refresh(nextView, screen, filter = null) {
-      if (view !== nextView && !panel.hidden) setOpen(false);
-      const layoutChanged = view !== nextView || nextView === 'canvas';
+      const viewChanged = view !== nextView;
+      if (viewChanged && !panel.hidden) setOpen(false);
       view = nextView;
-      container.toggleAttribute('hidden', view !== 'canvas');
       playPages?.toggleAttribute('hidden', view !== 'play');
-      if (layoutChanged) layoutSections();
-      if (filter !== currentFilter) {
-        for (const heading of headings) {
-          heading.setAttribute('aria-pressed', String(heading.dataset.flowGroup === filter));
+      if (viewChanged || view === 'canvas') layoutSections();
+      if (viewChanged || filter !== currentFilter) {
+        // Play keeps the page list, but group fitting and filtering belong to Canvas.
+        for (const { node, label, buttonNode, nested } of headings) {
+          if (viewChanged) node.replaceChildren(view === 'canvas' ? buttonNode : label);
+          if (!nested) buttonNode.setAttribute('aria-pressed', String(buttonNode.dataset.flowGroup === filter));
         }
         currentFilter = filter;
       }
@@ -142,9 +144,11 @@ window.PrototypeCanvasNav = (() => {
       }
     }
 
-    document.addEventListener('pointerdown', event => {
-      if (!panel.hidden && !container.contains(event.target) && !event.target.closest?.('[data-preferences]')) setOpen(false);
-    }, true);
+    function dismiss(event) {
+      if (!panel.hidden && !container.contains(event.target)) setOpen(false);
+    }
+    document.addEventListener('pointerdown', dismiss, true);
+    document.addEventListener('focusin', dismiss, true);
     document.addEventListener('keydown', event => {
       if (panel.hidden || event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
       event.preventDefault();
@@ -160,6 +164,7 @@ window.PrototypeCanvasNav = (() => {
     }
     setOpen(false);
     refresh(stage.closest('[data-view]')?.dataset.view === 'play' ? 'play' : 'canvas');
+    container.hidden = false;
     return { refresh };
   }
 

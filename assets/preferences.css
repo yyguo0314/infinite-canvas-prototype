@@ -98,6 +98,57 @@
   background: var(--ic-accent);
   color: var(--ic-on-accent);
 }
+/* Keep navigation together on the left. Only the review tools take up the remaining space. */
+.ic-pref-bar > :first-child:has(> .ic-views) {
+  box-sizing: border-box;
+  min-height: 53px;
+  padding: 6px 0 6px 14px;
+  gap: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ic-border) transparent;
+}
+.ic-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ic-ink);
+  font: 690 15px/1.45 system-ui, sans-serif;
+  letter-spacing: -.25px;
+  white-space: nowrap;
+}
+.ic-brand :is(img, svg) { width: 27px; height: 27px; object-fit: contain; }
+.ic-brand strong { font-weight: inherit; max-width: 24vw; overflow: hidden; text-overflow: ellipsis; }
+.ic-views {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--ic-track);
+}
+.ic-views [data-view-button] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font: 550 13px/1.2 system-ui, sans-serif;
+}
+.ic-views [data-view-button]:hover:not([aria-pressed="true"]) { color: var(--ic-ink); background: var(--ic-hover); }
+.ic-views [aria-pressed="true"] { box-shadow: 0 1px 3px #18291916; }
+.ic-views svg, .ic-zoom svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ic-views ~ [data-review-tools] { margin-inline-start: auto; }
 [data-preferences] {
   position: relative;
   display: flex;
@@ -190,24 +241,39 @@
 }
 #ic-pref-panel label:hover span { background: var(--ic-hover); }
 #ic-pref-panel input:checked + span { color: var(--ic-on-accent); background: var(--ic-accent); }
-:is(.ic-pref-trigger, .ic-more-trigger, [data-scenario-picker]):focus-visible, #ic-pref-panel input:focus-visible + span {
+:is(.ic-pref-trigger, .ic-more-trigger, [data-scenario-picker], [data-view-button]):focus-visible, #ic-pref-panel input:focus-visible + span {
   outline: 2px solid var(--ic-focus);
   outline-offset: 1px;
 }
+@media (max-width: 1120px) {
+  .ic-pref-bar > :first-child:has(> .ic-views) { gap: 8px; padding-left: 9px; }
+  .ic-brand:has(img, svg) strong { display: none; }
+  .ic-views [data-view-button] { padding-inline: 7px; }
+}
 @media (max-width: 670px) {
   [data-preferences] { padding-inline: 2px 4px; }
+  .ic-brand, .ic-views svg { display: none; }
+  .ic-pref-bar > :first-child:has(> .ic-views) { min-height: 48px; padding: 4px; gap: 4px; scrollbar-width: none; }
   .ic-pref-bar:has([data-more-tools]) > :first-child { gap: 4px; padding: 4px; }
   .ic-pref-bar:has([data-more-tools]) > :first-child > :is([data-review-tools], :has(> [data-view-button])) {
     min-width: max-content;
     gap: 2px;
   }
   .ic-pref-bar:has([data-more-tools]) :is([data-view-button], [data-review-tools] > button) {
-    padding: 6px 7px;
+    padding: 4px 7px;
     min-height: 34px;
     font-size: 13px;
   }
+  :root:lang(en) .ic-view-prefix { display: none; }
   .ic-pref-bar:has([data-more-tools]) [data-review-tools] kbd { display: none; }
   [data-more-tools] .icv-switcher button { min-height: 34px; }
+}
+@media (max-width: 375px) {
+  .ic-pref-bar > :first-child:has(> .ic-views) { gap: 1px; padding-inline: 2px; }
+  .ic-pref-bar:has(.ic-views) :is([data-view-button], [data-review-tools] > button) {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
 }
 @media (forced-colors: active) {
   #ic-pref-panel input:checked + span { outline: 2px solid Highlight; }

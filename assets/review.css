@@ -22,6 +22,33 @@
   padding: 4px 9px;
   border: 1px solid var(--ic-border, #d4d4d8);
 }
+.ic-pref-bar [data-review-tools] {
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.ic-pref-bar [data-review-tools] > .icr-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 32px;
+  padding: 4px 8px;
+  border-color: transparent;
+}
+.ic-pref-bar [data-review-tools] kbd {
+  padding: 0 4px;
+  border: 1px solid var(--ic-border);
+  border-radius: 4px;
+  color: var(--ic-muted);
+  background: var(--ic-track);
+  font-size: 10px;
+  line-height: 16px;
+}
+.ic-pref-bar [data-review-tools] [aria-pressed="true"] kbd {
+  color: inherit;
+  background: transparent;
+  border-color: currentColor;
+}
 :root[data-ic-theme] .icr-button:not(.icr-primary, [aria-pressed="true"]):hover { background: var(--ic-hover); }
 .icr-button[aria-pressed="true"], .icr-primary { background: var(--ic-accent, #202124); color: var(--ic-on-accent, white); }
 .icr-button:focus-visible, .icr-ui :is(summary, textarea):focus-visible, .icr-pin:is(:hover, :focus-visible) {

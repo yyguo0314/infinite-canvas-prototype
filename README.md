@@ -30,10 +30,10 @@
 
 New tabs open in Play unless the link specifies a different view or screen. **Reloading the same tab** restores the last view and screen, including zoom and pan in Infinite Canvas, when browser session storage is available.
 
-The top bar keeps **Infinite Canvas**, **Play**, **Edit** and **Annotate** in view. Open **⋯** for Notes, Specs and Changes. In Play, this menu also offers viewport sizes and a guided walkthrough.
+Use **Pages** and the **Infinite Canvas / Play** switch on the left. **Edit**, **Annotate**, **⋯** and **Settings** stay on the right. Open **⋯** for Notes, Specs and Changes. In Play, this menu also offers viewport sizes and a guided walkthrough.
 
-- **Infinite Canvas** — Use **Fit** to see all pages, then keep zooming out if needed. Below 29%, scrolling over a screen zooms the canvas. At 29% or above it scrolls the screen. Hold Ctrl or ⌘ to zoom over a screen at any scale.
-- **Page Directory** — In Infinite Canvas, open **Pages** in the top bar. Select a group to frame its pages and dim unrelated connectors, or choose an individual page to focus it. **Fit** clears the filter and restores the overview. Click a line or label to highlight both endpoints.
+- **Infinite Canvas** — Click the percentage at bottom left to reset zoom to 100%. Use **Fit** to see all pages, then keep zooming out if needed. Below 29%, scrolling over a screen zooms the canvas. At 29% or above it scrolls the screen. Hold Ctrl or ⌘ to zoom over a screen at any scale.
+- **Page Directory** — Open **Pages** in either view. In Play, choosing a page updates the preview and bottom picker. In Canvas, focus an individual page or select a group to frame its pages and dim unrelated connectors. **Fit** clears the filter and restores the overview. Click a line or label to highlight both endpoints.
 - **Theme and language** — Open Settings at the top right in Canvas or Play. Choose Light, Dark or System and Simplified Chinese, English or System. Both settings start on System and are saved independently. The first supported browser language wins, with English as the fallback. Product designs, authored text and notes stay intact.
 - **Interactive Play Mode** — Switch between Canvas and Play without losing the active screen, scroll position, form drafts or product state during the session. Change the viewport size to compare text wrapping and control spacing at different phone sizes or web breakpoints. Click a static area to highlight available controls.
 - **Play navigation** — Use the bottom page picker or the previous and next buttons to change screens. The adjacent scenario dropdown offers **Normal**, **Empty**, **Loading**, retryable **Error** and product-specific scenarios.
@@ -104,6 +104,7 @@ For a new prototype, place each placeholder on its own line inside a dedicated `
 <style>
 /* @inline:assets/preferences.css */
 /* @inline:assets/camera.css */
+/* @inline:assets/canvas-nav.css */
 /* @inline:assets/flows.css */
 /* @inline:assets/viewport-switcher.css */
 /* @inline:assets/review.css */
@@ -112,6 +113,7 @@ For a new prototype, place each placeholder on its own line inside a dedicated `
 </style>
 <script>
 // @inline:assets/camera.js
+// @inline:assets/canvas-nav.js
 // @inline:assets/flows.js
 // @inline:assets/viewport-switcher.js
 // @inline:assets/review.js
@@ -120,7 +122,7 @@ For a new prototype, place each placeholder on its own line inside a dedicated `
 </script>
 ```
 
-Place the preferences script in the document head and the other scripts after the markup. When upgrading existing HTML, follow the [toolbar example](SKILL.md#theme-and-language主题和语言) to wire More tools and the scenario dropdown. Replace existing pan and zoom handlers with the [camera component](SKILL.md#canvas-camera-and-scrolling). The sync script only updates marked assets and leaves host markup and product logic intact.
+Place the preferences script in the document head and the other scripts after the markup. To [upgrade an existing prototype](references/upgrade.md#replace-obsolete-host-controls), match the [template's header and zoom bar](templates/starter.html) and follow the [toolbar wiring guide](references/wiring.md#preferences). The sync script only updates marked assets and leaves host markup and product logic intact.
 
 Replace `prototype.html` with the path to your prototype. Run the sync command for your workflow, then use `--check` on the file you plan to share. This read-only check exits with a nonzero status if a block is stale or a marker is invalid.
 

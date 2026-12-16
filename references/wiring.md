@@ -4,9 +4,9 @@ Use only the sections for the capabilities selected in [SKILL.md](../SKILL.md).
 
 | Scope | Sections |
 | --- | --- |
-| Base | [Inline assets](#inline-assets), [preferences and toolbar](#preferences), [camera](#camera), [preview hints](#preview-hints), [review](#review) |
+| Base | [Inline assets](#inline-assets), [preferences and toolbar](#preferences), [camera](#camera), [directory](#canvas-directory), [preview hints](#preview-hints), [review](#review) |
 | Large prototypes | [Rendering](#large-prototypes), [embedded archives](#embedded-archives) |
-| Canvas | [Directory](#canvas-directory), [flows](#flows), [style overview](#style-overview) |
+| Canvas | [Flows](#flows), [style overview](#style-overview) |
 | Play | [Scenarios](#scenarios), [viewport switcher](#viewport-switcher), [walkthrough](#walkthrough) |
 | Review tools | [Requirements and product summary](#requirements), [changelog](#changelog) |
 
@@ -19,8 +19,8 @@ placeholders from the skill directory with `node scripts/inline-assets.mjs templ
 
 Use [inline-assets.mjs](../scripts/inline-assets.mjs) when generating or upgrading a prototype. It runs with Node.js built-ins only. Keep host code and embedded images outside managed blocks. For a new file, put each opening marker on a line of its own in a dedicated style or script tag. Load preferences in the head. Put the other scripts after the markup and before host initialization.
 
-This example shows all eleven pairs in load order. Keep preferences, camera and review.
-Include preview hints for Play. For each unused feature omit both assets, its optional slots
+This example shows all eleven pairs in load order. Keep preferences, camera, review,
+preview hints and canvas-nav. For each unused feature omit both assets, its optional slots
 and its host calls. Keep one copy of each asset, even when several features share it.
 
 ```html
@@ -165,58 +165,46 @@ The tools use system defaults until `PrototypePreferences.mount()` restores the 
 settings. Mount it after the markup and embedded data, before rendering translated
 tool labels or opening the review journal.
 
+Reuse the [starter](../templates/starter.html) header and zoom bar. Their layout, icons and
+key hints come from the template and shared assets. Avoid per-prototype toolbar overrides.
+
+- Keep `.ic-brand` (optional `img` or `svg` and a `strong` product name), `#directory` and
+  `.ic-views` together on the left. Both `[data-view-button]` controls belong inside
+  `.ic-views`. Keep `[data-review-tools]` as its sibling on the right.
+- Keep `[data-preferences]` and its More tools slots intact, including `[data-review-more]`.
+  Bind translated text to the inner spans of icon buttons. Binding `data-ui-en` to the
+  whole button replaces its SVG when the language changes.
+- For [scenarios](#scenarios), insert this select after `#next` inside `[data-play-pages]`.
+
 ```html
-<header class="ic-pref-bar">
-  <div class="cs-toolbar">
-    <div id="directory" hidden></div>
-    <button type="button" data-view-button="canvas" data-ui-en="Infinite Canvas">无限画布</button>
-    <button type="button" data-view-button="play" data-ui-en="Play">预览</button>
-    <div data-review-tools></div>
-  </div>
-  <div data-preferences>
-    <div data-more-tools hidden>
-      <div data-review-more></div>
-      <div data-walkthrough-tools></div>
-      <div data-viewport-tools hidden></div>
-    </div>
-  </div>
-</header>
-<!-- In the footer, outside the stage -->
-<div data-play-pages hidden>
-  <button type="button" id="prev" aria-label="上一页" data-ui-aria-en="Previous page">‹</button>
-  <select id="page-picker" aria-label="切换页面" data-ui-aria-en="Switch screen"></select>
-  <button type="button" id="next" aria-label="下一页" data-ui-aria-en="Next page">›</button>
-  <select data-scenario-picker aria-label="场景" data-ui-aria-en="Scenario">
-    <option value="normal" data-ui-en="Normal">默认</option>
-    <option value="empty" data-ui-en="Empty">无内容</option>
-    <option value="loading" data-ui-en="Loading">加载中</option>
-    <option value="error" data-ui-en="Error">异常</option>
-  </select>
-</div>
-<script>
-  PrototypePreferences.mount();
-  const picker = document.querySelector('[data-scenario-picker]');
-  picker.addEventListener('change', () => changeScenario(picker.value));
-  const scenarios = Array.from(picker.options, option => ({ get title() { return option.textContent; } }));
-</script>
+<select data-scenario-picker aria-label="场景" data-ui-aria-en="Scenario">
+  <option value="normal" data-ui-en="Normal">默认</option>
+  <option value="empty" data-ui-en="Empty">无内容</option>
+  <option value="loading" data-ui-en="Loading">加载中</option>
+  <option value="error" data-ui-en="Error">异常</option>
+</select>
 ```
 
-- Set `picker.value = state.scenario` in `updateToolbar()` after every scenario change, including retry and guide preparation. Keep the option values stable and append any custom scenarios.
+Run the scenario bindings after the starter's single `PrototypePreferences.mount()` call.
+
+```js
+const scenarioPicker = document.querySelector('[data-scenario-picker]');
+scenarioPicker.addEventListener('change', () => changeScenario(scenarioPicker.value));
+const scenarios = Array.from(scenarioPicker.options, option => ({ get title() { return option.textContent; } }));
+```
+
+- Set `scenarioPicker.value = state.scenario` in `updateToolbar()` after every scenario change, including retry and guide preparation. Keep the option values stable and append any custom scenarios.
 - Mount once after the host controls exist, before mounting other components. Use `--ic-canvas`, `--ic-grid`, `--ic-surface`, `--ic-border`, `--ic-ink`, `--ic-muted`, `--ic-track`, `--ic-selected` and `--ic-accent` / `--ic-on-accent` for host tools. Replace fixed tool colors and old per-component overrides. Keep the menu outside clipping and stacking contexts. Give product screens and samples their own language, color scheme and palette.
 - Mark only text-only tool labels with `data-ui-en` alongside their Chinese text. Use `data-ui-aria-en` and `data-ui-title-en` with Chinese `aria-label` and `title`. Include scenario, view, zoom and preview controls. For generated tools, use `PrototypePreferences.bind(element, zh, en, attribute?)` or recompute dynamic text with `PrototypePreferences.t(zh, en)` on `document`'s `prototype:languagechange`.
 - Theme follows system changes until Light or Dark is selected. Language takes the first Chinese or English entry in browser preference order, maps all Chinese variants to Simplified Chinese, and falls back to English. The two settings are saved separately per prototype when browser storage is available. Earlier files without the preference assets keep the original Chinese component defaults.
 - Never translate authored page names, flow labels, walkthrough text, rules, user edits, or notes. Keep AI export fields and target identifiers stable. Summary and history headings follow the interface. Switch in place, retaining dialogs, drafts, filters, current guide step, zoom and review mode. Escape closes More tools or Settings before any underlying draft or drawer.
 
-Run the initialization snippet after loading the assets.
-Without scenarios, omit the scenario select and its bindings.
-Without the directory, toggle `[data-play-pages]` in the host and derive the current page and
-screen IDs from the host's ordered pages. Keep `[data-review-more]` for the notes drawer.
-
 ## Camera
 
 Inline [camera.css](../assets/camera.css) and [camera.js](../assets/camera.js). Give the viewport a definite size. Place an empty `<div id="pan-surface" aria-hidden="true"></div>` directly before the stage inside it. Size the stage to its contents. Keep tools outside the stage and pan surface. The camera owns the grid, pointer capture, wheel handling, animation and stage transform.
 
-- Dot-grid background (`radial-gradient`), smooth mouse-drag panning on empty space, cursor-centered wheel zooming up to `150%` with continuous zoom out past the overview, and bottom-left zoom controls (`−` / `%` / `+` / **全览** or **Fit**).
+- Keep the starter's bottom-left `#zoom.ic-zoom` outside the stage, visible only in Canvas. Preserve `#minus`, the `#zoom-value` button (reset to 100%), `#plus`, `.ic-zoom-divider` and `#fit` with its icon and text span. Keep one handler per action.
+- Keep the dot grid, smooth empty-space drag and cursor-centered wheel zoom from below Fit up to 150%.
 - Lay out all core screens side-by-side (`x` spaced ~100px apart) on a transformable `#canvas-stage`.
 
 ```js
@@ -326,12 +314,9 @@ const directory = PrototypeCanvasNav.mount({
 });
 ```
 
-- In `updateToolbar()`, call `directory.refresh(state.view, state.screen, flowLayer.getFilter())` after initial layout and on view, page or filter changes. This switches visibility between the directory and `[data-play-pages]`. Keep the zoom controls visible only in Canvas.
-- Group clicks fit all member frames, including pages without connectors. Repeated clicks refocus after panning. A page click calls `locate(screen)` for that one page. Clear a stale filter when navigating outside its group. Fit resets the filter with `flowLayer.setFilter(null)`, updates the directory, and includes visible `data-canvas-fit` children and the visual overview.
-- Populate `#page-picker` once, using an optgroup per section. Wire selection, previous and next to the same page navigation, disabling the buttons at the ends. Update the selected option when product actions change pages. Check that switching modes closes an open directory, keeps the current page, and leaves exactly one page navigator visible at every width.
-
-When flows are omitted, skip the filter calls and use `directory.refresh(state.view, state.screen)`.
-The directory is the sole page navigator on Canvas. The Play picker shares its page order.
+- Call `directory.refresh(state.view, state.screen, flowLayer.getFilter())` in `updateToolbar()` at startup and on view, page or filter changes. Without flows, omit the filter argument and calls. Switching views closes the panel and keeps the button visible. A page click calls `locate(screen)` in the current view.
+- **Play** shows group titles as labels. Populate the bottom `#page-picker` once, using an optgroup per section. Wire selection and previous/next to the same `locate` function. Sync the picker, current directory row and disabled end buttons after every page change, including product actions. Keep the selected scenario.
+- **Canvas** hides `[data-play-pages]`. Use the top directory as the only page navigator. A group click fits all member frames, including pages without connectors. Repeated clicks refocus after panning. Clear stale filters on leaving a group. Fit resets the filter with `flowLayer.setFilter(null)`, updates the directory and includes visible `data-canvas-fit` children and the visual overview.
 
 ## Flows
 

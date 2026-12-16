@@ -7,12 +7,12 @@ Use disposable review data for destructive checks or simulated verdicts. Never r
 
 - [ ] For existing files, start with `node scripts/inline-assets.mjs --view <file> [--lines N|START-END]`. Sync with `node scripts/inline-assets.mjs <file>` and require exit 0 from `node scripts/inline-assets.mjs --check --require-core <file>`. For `--out`, check the output path.
 - [ ] Open offline in a fresh tab without cached dependencies. Verify images, fonts, scripts and styles. Exercise the main flow, every actionable button, form drafts, filters, selections and dependent screens. Use realistic copy and in-page messages and confirmations.
-- [ ] Check that startup leaves every menu, drawer, guide and review mode closed. Confirm one toolbar row with reachable primary actions, secondary tools and separate Settings at wide and narrow widths.
+- [ ] Check that startup leaves every menu, drawer, guide and review mode closed. Compare the toolbar with the [starter](../templates/starter.html). On desktop, check the brand, Pages and segmented view switch on the left, with Edit, Annotate, key hints, More tools and Settings on the right. On phones keep one row with Pages and all actions reachable.
 
 ## Camera, reload and Play
 
 - [ ] Open a fresh tab in Play at the starting screen. Test `#view=canvas&page=home` with a valid page, then a missing page. After changing pages, panning and zooming below Fit, reload that same link. Confirm view, page and exact free pose resume. A fresh tab honors the link again. Blocked storage must allow normal startup.
-- [ ] On a populated canvas, zoom out past Fit with minus and the wheel. Check sub-percent labels, cursor anchoring, the 150% cap, resizing and view switches. Fit must include all sections, visible fit children and any visual overview, allowing for open tools.
+- [ ] In Canvas check the bottom-left zoom buttons, percentage, divider and Fit icon. Click the percentage to restore 100%. Zoom out past Fit with minus and the wheel. Check sub-percent labels, cursor anchoring, the 150% cap, resizing and view switches. Fit must include all sections, visible fit children and any visual overview, allowing for open tools.
 - [ ] Wheel in both directions over thumbnails below 29%. At 29% and above check native product scrolling and Ctrl/Meta + wheel zoom. Check iframe hit layers and review overlays for double handling. Play scrolls at every size.
 - [ ] Reverse a transition midway, pan rapidly and switch views with input pending. Inspect frame intervals, connector alignment and the final pose. Pending input must not move the next view.
 - [ ] Repeat with loading skeletons, review pins and a long notes list. Expect static placeholders at overview scale and animation in detail. After rapid page selections check the final page and number of live screens.
@@ -49,7 +49,9 @@ Use disposable review data for destructive checks or simulated verdicts. Never r
 
 ## Directory, flows and visual overview
 
-- [ ] In Canvas, use only the top directory for page navigation. Fit a group including pages without routes, pan and select it again. Select a single page and navigate outside the group. Check stale filters clear. Switching views closes the directory and leaves one page navigator.
+- [ ] Switch views with the directory open. The panel closes, the Pages button stays visible and the current page is preserved. Check the view and Fit icons after changing languages on desktop.
+- [ ] In Play select a page from the directory. Stay in Play, keep the scenario, and check the bottom picker and previous/next buttons. Switch back via the picker and check the current directory row. Group headings are read-only and Canvas zoom stays hidden.
+- [ ] In Canvas, use only the top directory for page navigation. Fit a group including pages without routes, pan and select it again. Select a single page and navigate outside the group. Check stale filters clear.
 - [ ] Check reciprocal tracks clear screen content and one another. Move a trigger off center, change zoom and scenarios, scroll and resize. Activate the line and label by pointer and keyboard. Both real endpoints must come into view and highlight, including with a drawer open.
 - [ ] Trigger the route from the product. Check the matching highlight, boundary fallback for a missing target and omission of hidden screens. Dimmed routes stay in layout and cannot activate. Fit or an unknown filter restores all routes.
 - [ ] Collapse and reopen the visual overview. Verify the product palette, type and control samples. Keep it left of the screens, clear of connectors, included in Fit and hidden in Play.

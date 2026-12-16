@@ -21,13 +21,16 @@
   [data-screen-id] { width: 200px; background: white; }
   [data-scroll-key] { height: 120px; overflow: auto; }
   [data-view="play"] [data-scroll-key] { height: 170px; }
-  [data-view="play"] :is(svg, [data-screen-id]:not(:first-of-type)) { display: none; }
+  [data-view="play"] :is(svg, [data-screen-id]:not(.active)) { display: none; }
 </style>
 <header class="ic-pref-bar">
-  <div>
+  <div class="cs-toolbar">
+    <div class="ic-brand"><strong>Demo</strong></div>
     <div id="directory" hidden></div>
-    <button data-view-button="canvas" data-ui-en="Infinite Canvas">无限画布</button>
-    <button data-view-button="play">Play</button>
+    <div class="ic-views">
+      <button data-view-button="canvas"><span><span class="ic-view-prefix" data-ui-en="Infinite ">无限</span><span data-ui-en="Canvas">画布</span></span></button>
+      <button data-view-button="play" data-ui-en="Play">预览</button>
+    </div>
     <div data-review-tools></div>
   </div>
   <div data-preferences>
@@ -38,7 +41,7 @@
   <div id="pan" aria-hidden="true"></div>
   <div id="stage">
     <svg></svg>
-    <section data-screen-id="a">
+    <section data-screen-id="a" class="active">
       <button data-proto-el="save" data-selector="a > save">Save</button>
       <div data-scroll-key><input aria-label="Draft"><p style="height:220px">Content</p></div>
     </section>
@@ -90,6 +93,13 @@ async function run() {
       { id: 'back', group: 'Return', label: 'Back', from: c, to: a }
     ]
   });
+  function showPage(screen) {
+    picker.value = screen;
+    for (const page of pages) page.frame.classList.toggle('active', screen === page.screen);
+    if (viewport.dataset.view === 'canvas') flows.setFilter(null);
+    directory.refresh(viewport.dataset.view, screen, flows.getFilter());
+  }
+  picker.onchange = () => showPage(picker.value);
   const directory = PrototypeCanvasNav.mount({
     stage, container: $('#directory'),
     groups: [
@@ -97,11 +107,7 @@ async function run() {
       { title: 'Second', flowGroup: 'Outbound', pages: [pages[1]] },
       { title: 'Return', pages: [pages[2]] }
     ],
-    locate(screen) {
-      picker.value = screen;
-      flows.setFilter(null);
-      directory.refresh('canvas', screen);
-    },
+    locate: showPage,
     locateGroup(bounds, group) {
       flows.setFilter(group.flowGroup || group.title);
       visits.push({ group, bounds });
@@ -130,7 +136,41 @@ async function run() {
   check(!$('.icf-flow-line[d],.icn-section:not([hidden])'), 'Play measured the hidden canvas');
   check(!$('.ics-rule,.ics-summary-text,.icc-item'), 'Unopened drawers built their lists');
   check($('.ics-panel') && $('.icc-panel'), 'Missing host panel hooks');
-  check(!$('#directory').offsetWidth && picker.offsetWidth && !$('#zoom').offsetWidth, 'Play navigation');
+  const open = () => $('.icn-toggle').click();
+  check($('.icn-toggle').offsetWidth && picker.offsetWidth && !$('#zoom').offsetWidth, 'Play navigation');
+  const toolbar = $('.cs-toolbar');
+  if (innerWidth >= 320) check(toolbar.scrollWidth === toolbar.clientWidth, 'Toolbar overflow');
+  if (innerWidth >= 1024) {
+    const views = $('.ic-views').getBoundingClientRect();
+    const tools = $('[data-review-tools]').getBoundingClientRect();
+    check($('.icn-toggle').getBoundingClientRect().right <= views.left && views.right < innerWidth / 2
+      && tools.left > innerWidth / 2 && $('[data-review-tools] kbd').offsetWidth, 'Toolbar grouping');
+  }
+  open();
+  check(!$('.icn-panel').hidden && !$('.icn-group') && $('.icn-panel h3 span').textContent === 'Outbound'
+    && $('.icn-panel h4 span').textContent === 'First', 'Play needs static group headings');
+  $('.icn-panel h3 span').click();
+  check(!visits.length && !flows.getFilter() && !$('.icn-panel').hidden, 'Play applied a Canvas group');
+  const pageB = document.querySelectorAll('.icn-page')[1];
+  pageB.click();
+  check(viewport.dataset.view === 'play' && pages[1].frame.offsetWidth && !pages[0].frame.offsetWidth
+    && picker.value === 'b' && $('.icn-page[aria-current="page"]') === pageB && $('.icn-panel').hidden,
+    'Play directory did not select the page in place');
+  open();
+  check(document.activeElement === pageB, 'Directory did not focus the current page');
+  pageB.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  check($('.icn-panel').hidden && document.activeElement === $('.icn-toggle'), 'Directory Escape focus');
+  for (const trigger of ['.ic-pref-trigger', '.ic-more-trigger']) {
+    open();
+    $(trigger).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    $(trigger).click();
+    check($('.icn-panel').hidden && $(trigger).getAttribute('aria-expanded') === 'true', 'Overlapping toolbar menus');
+    $(trigger).click();
+  }
+  picker.value = 'a';
+  picker.dispatchEvent(new Event('change'));
+  check($('.icn-page[aria-current="page"]').textContent === 'A' && !$('.icn-section:not([hidden])'),
+    'Play picker and directory diverged');
   // Simulate an incoming note without persisting anything in the browser.
   const note = { ...a, kind: 'create', id: 'test', time: 1, text: 'Move', selector: 'a > save', x: .5, y: .5 };
   window.dispatchEvent(new StorageEvent('storage', {
@@ -257,7 +297,6 @@ async function run() {
   firstScreen.prepend(endpoint);
   scroller.scrollTop = offset;
   flows.refresh();
-  const open = () => $('.icn-toggle').click();
   check($('#directory').offsetWidth && !picker.offsetWidth && !$('.icf-filter'), 'Duplicate navigation');
   const [outbound, back] = document.querySelectorAll('.icn-panel h3 button');
   check(document.querySelectorAll('.icn-page').length === pages.length, 'Duplicate pages');
@@ -275,6 +314,10 @@ async function run() {
   open();
   back.click();
   check(flows.getFilter() === 'Return' && $('[data-flow-id="out"]').getAttribute('tabindex') === '-1', 'Switch group');
+  switchView('play');
+  check(!$('.icn-group') && flows.getFilter() === 'Return', 'Play exposed a filter or cleared Canvas state');
+  switchView('canvas');
+  check(back.isConnected && back.getAttribute('aria-pressed') === 'true', 'Canvas filter was not restored');
   $('#fit').click();
   check(!$('.icn-group[aria-pressed="true"]') && !$('.is-dimmed'), 'Fit left a stale filter');
   open();
@@ -282,8 +325,14 @@ async function run() {
   check(picker.value === 'b' && $('.icn-page[aria-current]').textContent === 'B', 'Directory page');
   open();
   switchView('play');
-  check($('.icn-panel').hidden && $('#directory').hidden && !picker.parentElement.hidden, 'Open directory in Play');
+  check($('.icn-panel').hidden && $('.icn-toggle').offsetWidth && picker.offsetWidth && pages[1].frame.offsetWidth,
+    'Canvas to Play lost the directory or selected page');
+  open();
+  $('.icn-page').click();
+  open();
   switchView('canvas');
+  check($('.icn-panel').hidden && $('.icn-toggle').offsetWidth && !picker.offsetWidth && picker.value === 'a'
+    && $('.icn-page[aria-current="page"]').textContent === 'A', 'Play to Canvas lost navigation state');
 
   const wheel = (deltaY = -12, ctrlKey = false) =>
     new WheelEvent('wheel', { deltaY, ctrlKey, bubbles: true, cancelable: true });

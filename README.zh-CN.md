@@ -30,10 +30,10 @@
 
 新标签页默认打开交互预览，也可以通过链接指定起始视图和页面。**在同一标签页刷新**会回到上次的视图和页面，使用无限画布时还会恢复缩放比例和位置。恢复功能需要浏览器允许会话存储。
 
-顶部保留**无限画布、预览、编辑、批注**。点右上角的 **⋯** 查看批注记录、说明和变更，预览时还可以在这里切换尺寸或开始流程导览。
+顶部左侧是**目录**和**无限画布 / 预览**切换，右侧是**编辑、批注、更多工具和设置**。点 **⋯** 查看批注记录、说明和变更，预览时还可以在这里切换尺寸或开始流程导览。
 
-- **无限画布** — 点**全览**查看所有页面，还可以继续缩小。低于 29% 时，在页面上滚动也能缩放画布。放大到 29% 及以上后，滚轮恢复页内滚动，按住 Ctrl 或 ⌘ 滚动仍可缩放。
-- **页面目录** — 在无限画布顶部打开**目录**，点击分组会自动缩放居中并淡化无关连线，点击页面可单独定位。点**全览**清除筛选并查看所有页面。点击连线或标签可高亮两端。
+- **无限画布** — 点左下角的百分比恢复到 100%，点**全览**查看所有页面，还可以继续缩小。低于 29% 时，在页面上滚动也能缩放画布。放大到 29% 及以上后，滚轮恢复页内滚动，按住 Ctrl 或 ⌘ 滚动仍可缩放。
+- **页面目录** — 两种视图都可以打开**目录**。预览时，选中页面会直接切换预览内容，底部选页框同步更新。画布中，点击页面可单独定位，点击分组会自动缩放居中并淡化无关连线。点**全览**清除筛选并查看所有页面。点击连线或标签可高亮两端。
 - **主题和语言** — 在画布或预览右上角打开设置，选择明亮、暗黑或跟随系统，以及简体中文、English 或跟随系统。两项默认跟随系统，分别记住选择。系统语言按浏览器偏好顺序匹配中文和英文，无匹配时使用英文。原型设计、作者文案和批注保持原样。
 - **单屏交互预览（Play）** — 同一次打开期间，往返画布和预览会保留当前页面、滚动位置、表单和业务状态。切换预览尺寸可核对不同机型或网页断点下的文字折行与按钮间距。点击静态区域可高亮可操作控件。
 - **预览导航** — 在预览底部用上一页、下一页或下拉框切换页面。旁边的场景下拉框可切换**默认**、**无内容**、**加载中**、**异常**或自定义场景。异常时可重试。
@@ -104,6 +104,7 @@ node scripts/inline-assets.mjs --check --require-core prototype.html
 <style>
 /* @inline:assets/preferences.css */
 /* @inline:assets/camera.css */
+/* @inline:assets/canvas-nav.css */
 /* @inline:assets/flows.css */
 /* @inline:assets/viewport-switcher.css */
 /* @inline:assets/review.css */
@@ -112,6 +113,7 @@ node scripts/inline-assets.mjs --check --require-core prototype.html
 </style>
 <script>
 // @inline:assets/camera.js
+// @inline:assets/canvas-nav.js
 // @inline:assets/flows.js
 // @inline:assets/viewport-switcher.js
 // @inline:assets/review.js
@@ -120,7 +122,7 @@ node scripts/inline-assets.mjs --check --require-core prototype.html
 </script>
 ```
 
-将偏好脚本放在页面头部，其余组件脚本放在原型内容之后。升级已有 HTML 时，按[工具栏示例](SKILL.md#theme-and-language主题和语言)接入更多工具和场景下拉框，再用[画布组件](SKILL.md#canvas-camera-and-scrolling)替换原有缩放、拖动监听。同步脚本只更新标记内的资源，保留原有页面和业务逻辑。
+将偏好脚本放在页面头部，其余组件脚本放在原型内容之后。[升级已有原型](references/upgrade.md#replace-obsolete-host-controls)时，对照[模板](templates/starter.html)调整顶栏和缩放栏，再按[工具栏接入说明](references/wiring.md#preferences)绑定操作。同步脚本只更新标记内的资源，保留原有页面和业务逻辑。
 
 将 `prototype.html` 换成你的原型文件路径。按需选择一种同步方式，再对要交付的文件执行 `--check`。校验只读，组件不同步或标记异常时返回非零退出码。
 

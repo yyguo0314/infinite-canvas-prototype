@@ -12,17 +12,19 @@ Inline all CSS, JavaScript, images and fonts. Require no build step, server or e
 
 For a new prototype, start with [starter.html](templates/starter.html). Run
 `node scripts/inline-assets.mjs templates/starter.html --out prototype.html` with a new output
-path, set a unique `data-prototype-id`, replace the sample screens and trim or extend the host as needed.
+path, set a unique `data-prototype-id` and replace the sample branding, screens and interactions.
+Keep the template's header and Canvas zoom bar intact. Use the shared tool styles and scope
+product styling to the screens and visual samples.
 
 ## Choose the scope（按任务启用能力）
 
 Use the same bundled components for all scopes. Keep working features when iterating.
 
-- **探索稿 / 快速验证** — Include Play, Infinite Canvas, preferences, real interactions,
+- **探索稿 / 快速验证** — Include Play, Infinite Canvas, the page directory, preferences, real interactions,
   direct editing (`E`), DOM annotations (`A`) and click hints (`preview-hints`).
   Do not invent business rules, walkthroughs or visual samples to fill optional modules.
 - **正式评审稿** — Add only relevant capabilities from the confirmed product design.
-  These can include grouped pages and directory, flow connectors, scenarios, phone sizes
+  These can include grouped pages, flow connectors, scenarios, phone sizes
   or web breakpoints, visual overview, requirements (**说明 S**), product summary and walkthrough.
 - **按批注改稿** — Preserve `data-prototype-id`, the original file path, surviving control IDs and review history.
   Add or update **本轮变更 (C)** with a new prototype version and exact `noteIds`.
@@ -35,8 +37,8 @@ Read the indicated sections before their task. Combine rows when tasks overlap.
 | Task | Required reference |
 | --- | --- |
 | Inspect or modify existing HTML | Run `--view` first, then read [local editing](references/upgrade.md#inspect-before-editing) |
-| Generate or wire a prototype | [Inline order and events](references/wiring.md#inline-assets), [preferences](references/wiring.md#preferences), [camera](references/wiring.md#camera), [hints](references/wiring.md#preview-hints) and [review](references/wiring.md#review) |
-| Add Canvas features | Relevant [directory](references/wiring.md#canvas-directory), [flows](references/wiring.md#flows) and [visual overview](references/wiring.md#style-overview) sections |
+| Generate or wire a prototype | [Inline order and events](references/wiring.md#inline-assets), [preferences](references/wiring.md#preferences), [camera](references/wiring.md#camera), [directory](references/wiring.md#canvas-directory), [hints](references/wiring.md#preview-hints) and [review](references/wiring.md#review) |
+| Add Canvas features | Relevant [flows](references/wiring.md#flows) and [visual overview](references/wiring.md#style-overview) sections |
 | Add Play features | Relevant [scenarios](references/wiring.md#scenarios), [sizes](references/wiring.md#viewport-switcher) and [walkthrough](references/wiring.md#walkthrough) sections |
 | Load large embedded gzip data or app bundles | [Optional archive reader](references/wiring.md#embedded-archives) and [performance checks](references/verification.md#large-prototypes) |
 | Add rules or a summary | [Requirements and summary](references/wiring.md#requirements) |
@@ -75,8 +77,9 @@ in `assets/` and sync them through [inline-assets.mjs](scripts/inline-assets.mjs
 - A fresh tab starts in **预览 (Play)** on the starting screen unless the URL hash specifies
   a destination such as `#view=canvas&page=home`. On reload restore view, page and Canvas
   pan and zoom for the same link. Fall back to normal startup if storage or a page is missing.
-- Keep the top toolbar on **one line**. Keep **无限画布**, **预览**, **编辑 E** and **批注 A**
-  reachable. Put secondary actions in **更多工具**. Keep **设置** separate and always visible in both views.
+- Keep the toolbar on **one line** in both views. Group the brand, **目录 (Pages)** and the
+  **无限画布 / 预览** switch on the left. Keep **编辑 E**, **批注 A**, **更多工具** and **设置**
+  on the right. Put secondary actions in More tools. Keep Settings separate and always visible.
   Start with all menus, drawers, inspection modes and the guide closed.
 - Use uppercase `<kbd>` hints for `E`, `A`, `S` and `C`. Hide inline key hints on phones.
   Keep the note input and Save button above the software keyboard. Respect typing and IME.
@@ -84,12 +87,13 @@ in `assets/` and sync them through [inline-assets.mjs](scripts/inline-assets.mjs
 ### Canvas Camera and Scrolling
 
 Use the [camera component](references/wiring.md#camera) for the dot grid, empty-space pan
-and cursor-centered zoom through Fit up to 150%. Show only zoom and **全览 (Fit)** at bottom
-left. When enabled, the top **目录 (Pages)** is the only Canvas page navigator. Fit clears
-flow filters and includes all sections and the visual overview.
+and cursor-centered zoom through Fit up to 150%. In Canvas use the top directory for page
+and group navigation. Keep **− / percentage / +** and **全览 (Fit)** at bottom left. Clicking
+the percentage resets zoom to 100%. Fit clears flow filters and includes all sections and the visual overview.
 
-In Play hide the directory, Canvas zoom controls, connectors and overview. Use one bottom
-page picker with previous/next and the optional scenario select. Keep **预览尺寸 (Viewport size)** and
+In Play keep **目录** visible. Selecting a page stays in Play and updates the bottom page picker
+and previous/next buttons. Group headings are labels only. Hide Canvas zoom, connectors and
+overview. Keep the optional scenario select beside the picker. Keep **预览尺寸 (Viewport size)** and
 **流程导览** in More tools. Clicking static content or the margin briefly hints only visible,
 enabled controls on the current screen or topmost dialog. Preserve product and review clicks.
 

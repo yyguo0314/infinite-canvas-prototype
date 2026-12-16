@@ -29,3 +29,53 @@
   pointer-events: none;
 }
 .ic-stage :is([data-screen-id], [data-style-overview]) { pointer-events: auto; }
+
+/* Both docks sit outside the transformed stage. */
+:is(.ic-zoom, .ic-play-pages):not([hidden]) {
+  position: fixed;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: max(12px, env(safe-area-inset-left));
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  box-sizing: border-box;
+  max-width: calc(100vw - 24px);
+  border: 1px solid var(--ic-border);
+  border-radius: 10px;
+  background: var(--ic-surface);
+  color: var(--ic-ink);
+  color-scheme: var(--ic-scheme);
+  font: 600 13px/1.2 system-ui, sans-serif;
+  box-shadow: 0 2px 5px #111c1310, 0 12px 34px #111c130a;
+}
+.ic-play-pages:not([hidden]) { left: 50%; transform: translateX(-50%); }
+:is(.ic-zoom, .ic-play-pages) > :is(button, select):where(:not([hidden])) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 30px;
+  height: 31px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+:is(.ic-zoom, .ic-play-pages) > button:enabled:hover { background: var(--ic-hover); }
+:is(.ic-zoom, .ic-play-pages) > :focus-visible { outline: 2px solid var(--ic-focus); outline-offset: 1px; }
+.ic-play-pages > button:disabled { opacity: .4; cursor: default; }
+.ic-play-pages > select { max-width: min(54vw, 232px); text-overflow: ellipsis; }
+.ic-zoom :is(#minus, #plus) { font-size: 18px; padding: 2px 8px; }
+.ic-zoom #zoom-value { min-width: 53px; padding-inline: 6px; font-variant-numeric: tabular-nums; }
+.ic-zoom-divider { height: 18px; margin: 0 2px; border-left: 1px solid var(--ic-border); }
+@media (max-width: 670px) {
+  :is(.ic-zoom, .ic-play-pages):not([hidden]) { bottom: max(8px, env(safe-area-inset-bottom)); padding: 3px; }
+  .ic-zoom:not([hidden]) { left: max(7px, env(safe-area-inset-left)); }
+  :is(.ic-zoom, .ic-play-pages) > :is(button, select) { min-height: 34px; padding-inline: 5px; }
+}
