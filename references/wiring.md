@@ -12,10 +12,21 @@ Use only the sections for the capabilities selected in [SKILL.md](../SKILL.md).
 
 ## Inline assets
 
-[starter.html](../templates/starter.html) wires the base tools and directory to two linked screens.
-Copy and adapt its host, adding or removing optional pairs and their calls as needed. Expand the
-placeholders from the skill directory with `node scripts/inline-assets.mjs templates/starter.html --out prototype.html`
-(substitute your copy as the input if you edited it first).
+[New prototypes](../SKILL.md#choose-the-scope按任务启用能力) can use `--init` to reuse the
+[starter](../templates/starter.html) toolbar, zoom, review and navigation. It creates a new
+file only. Supply a title and one or more `--screen stable-id=Title` arguments. Quote the
+whole pair for spaces. An optional `--group Name` starts a new group. Group labels default
+to the product title. Set the design dimensions with `--size WIDTHxHEIGHT` (default 390x844).
+
+Keep frames directly under `#canvas-stage`. Their order, `data-group`, `data-title` and
+`data-screen-id` drive both navigation controls. Fill the product hooks in the generated
+file. The empty `render()` is called once at startup. Preserve the existing view/fit fields
+when adding product state. Wire controls after review handlers and use `locate(screenId)`.
+Selectively update dependent content, then call `refreshComponents()`.
+
+For a working two-screen example expand the template with
+`node scripts/inline-assets.mjs templates/starter.html --out example.html`.
+Its sample regions are replaced only by `--init`. Keep both boundaries when editing the template.
 
 Use [inline-assets.mjs](../scripts/inline-assets.mjs) when generating or upgrading a prototype. It runs with Node.js built-ins only. Keep host code and embedded images outside managed blocks. For a new file, put each opening marker on a line of its own in a dedicated style or script tag. Load preferences in the head. Put the other scripts after the markup and before host initialization.
 

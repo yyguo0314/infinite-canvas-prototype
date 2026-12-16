@@ -86,12 +86,14 @@ git clone https://github.com/yyguo0314/prototype-design.git ~/.codex/skills/prot
 
 ## Bundling & Iterating on Prototypes
 
-For a new prototype, start with [the two-screen template](templates/starter.html). For large embedded gzip data, opt in to the [background archive reader](references/wiring.md#embedded-archives). The default template skips it.
+Describe the product or change in your own words. The agent can infer screens and groups without an annotation export. These commands are also available for manual use.
 
 ```sh
-node scripts/inline-assets.mjs templates/starter.html --out prototype.html
+node scripts/inline-assets.mjs --init prototype.html --title "Orders" --size 1440x900 --group "Sales" --screen list=Orders --screen detail=Details
 node scripts/inline-assets.mjs --check --require-core prototype.html
 ```
+
+`--init` creates a new offline file with a unique identity, toolbar, review tools and linked navigation. It refuses to replace existing files. Fill product styles, screen content, state and interactions at the printed locations. Repeat `--group` and `--screen` in order. The [two-screen example](templates/starter.html) still works with `templates/starter.html --out example.html`. For large embedded gzip data, opt in to the [background archive reader](references/wiring.md#embedded-archives).
 
 ### Read only the code you need
 
@@ -100,10 +102,15 @@ Run one [read-only query](references/upgrade.md#inspect-before-editing) from the
 ```sh
 node scripts/inline-assets.mjs --view prototype.html
 node scripts/inline-assets.mjs --view prototype.html --screen detail
-node scripts/inline-assets.mjs --view prototype.html --element save
-node scripts/inline-assets.mjs --view prototype.html --screen detail --element save
+node scripts/inline-assets.mjs --view prototype.html --element title
+node scripts/inline-assets.mjs --view prototype.html --screen detail --element title
+node scripts/inline-assets.mjs --view prototype.html --styles --product-ink
+node scripts/inline-assets.mjs --view prototype.html --logic state.screen
+node scripts/inline-assets.mjs --view prototype.html --lines 45,88-97,310
 node scripts/inline-assets.mjs --view prototype.html --notes feedback.md
 ```
+
+Omit the term after `--styles` or `--logic` for an overview. [Trace shared styles or business logic](references/upgrade.md#global-design-and-business-changes) and read related ranges together. Verify dynamic references in the browser.
 
 Save the **Copy for AI** Markdown as `feedback.md`. The query locates code. Check the original feedback before editing. For ambiguous or dynamic references, use the source line numbers from the result, e.g. `--lines 1048-1056` or `--lines 1054`. Use `--full` for the previous folded view. Never overwrite the HTML with query output.
 
@@ -193,7 +200,10 @@ The [release workflow](.github/workflows/release.yml) runs checks on `main` and 
 ├── templates/starter.html    # Minimal Play and Canvas example
 ├── scripts/
 │   ├── package-skill.sh      # Build and verify the release ZIP
-│   └── inline-assets.mjs     # Zero-dependency single-file HTML asset bundler & checker
+│   ├── inline-assets.mjs     # Create, inspect, bundle and verify prototypes
+│   ├── init.mjs              # Prepare named screens and groups from the starter
+│   ├── style-view.mjs        # Locate shared styles and variable references
+│   └── logic-view.mjs        # Trace state, actions and function calls
 ├── assets/                   # Reusable zero-dependency CSS/JS modules
 │   ├── icon.svg              # Skill icon
 │   ├── archive.js            # Optional gzip reader with local fallback

@@ -219,3 +219,108 @@ test('discovery and annotation costs stay small as unrelated screens grow', t =>
   assert.doesNotMatch(local, /Save item 115|Save item 117/);
   for (const output of [index, local]) assert.ok(Buffer.byteLength(output) * 100 < Buffer.byteLength(baseline));
 });
+
+test('folded payloads next to a screen preserve the original boundary columns', t => {
+  const screen = '<section data-screen-id="page"><button data-proto-el="save">Needle</button></section>';
+  const other = '<section data-screen-id="other">Unrelated</section>';
+  for (const newline of ['', '\r\n']) {
+    const { view } = fixture(t, '<script type="application/json">' + 'x'.repeat(1500) + newline + '</script>' + screen + other);
+    const expected = (newline ? 2 : 1) + ': ' + screen + '\n';
+    assert.equal(view('--screen', 'page'), expected);
+    assert.ok(view('--screen', 'page', '--element', 'save').endsWith(expected));
+  }
+});
+
+test('page-scoped lookups ignore a toolbar button with the same ID but retain generated helpers', t => {
+  const { view, fail } = fixture(t, [
+    '<header><button id="save">Toolbar</button></header>',
+    '<section data-screen-id="list"><button data-proto-el="save">Save item</button></section>',
+    '<section data-screen-id="other">Unrelated</section>',
+    '<script>', "function caption() { return mark('status'); }", '</script>',
+  ].join('\n'), '### #1 · list\n- Element: save\n- Feedback: update the item');
+  assert.match(fail('--screen', 'other', '--element', 'save'), /not found/i);
+  const target = view('--notes', 'feedback.md');
+  assert.match(target, /Save item/);
+  assert.doesNotMatch(target, /Toolbar|Unrelated/);
+  assert.match(view('--screen', 'list', '--element', 'status'), /Shared or dynamic/);
+});
+
+test('commented-out functions, renderer entries and controls cannot replace live code', t => {
+  const { view, fail } = fixture(t, [
+    '<script>',
+    'const state = { count: 0 };',
+    'function renderHome() { return state.count + 1; }',
+    'const text = "/*";',
+    '/*',
+    "function renderHome() { return mark('retired'); }",
+    "const legacy = { old: { title: 'Old', render: renderHome } };",
+    '*/',
+    "const pages = { home: { title: 'Home', render: renderHome } };",
+    '</script>',
+  ].join('\n'));
+  assert.match(view('--screen', 'home'), /3: .*state\.count/);
+  assert.doesNotMatch(view(), /old|retired/);
+  assert.match(fail('--element', 'retired'), /not found/i);
+  assert.match(view('--logic', 'state.count'), /Possible screens.*home@9[\s\S]*Reads.*renderHome:3/);
+});
+
+test('a folded data script at end of line does not pad the host result', t => {
+  for (const ending of ['\n', '\r\n']) {
+    const { view } = fixture(t, [
+      '<section data-screen-id="home">',
+      '<p>Intro</p><script type="application/json">' + 'a'.repeat(100000) + '</script>   ',
+      '<p>End</p></section>',
+    ].join(ending));
+    const result = view('--screen', 'home');
+    assert.match(result, /2: <p>Intro<\/p> *\n3: <p>End/);
+    assert.ok(result.length < 150);
+  }
+});
+
+test('multiple and tagged interpolations preserve later screen and action ownership', t => {
+  for (const tag of ['', 'html']) {
+    const { view } = fixture(t, [
+      '<script>',
+      'const state = { query: "", saved: false };',
+      "const screens = { list: { title: 'List', render: renderList }, detail: { title: 'Detail', render: renderDetail } };",
+      'function renderList() {',
+      '  return ' + tag + '`<div>${state.query}<span>${/\x27/.test(state.query) ? "a" : "b"}</span></div>`;',
+      '}',
+      'function renderDetail() {',
+      '  state.saved = true;',
+      '  return \'<button data-proto-el="save-btn">Save</button>\';',
+      '}',
+      '</script>',
+    ].join('\n'));
+    assert.match(view(), /7-10 detail/);
+    assert.match(view('--screen', 'detail'), /8: .*state\.saved/);
+    assert.match(view('--element', 'save-btn'), /detail · save-btn @9/);
+    assert.match(view('--logic', 'renderDetail'), /Definition.*renderDetail:7/);
+    assert.match(view('--logic', 'state.saved'), /Possible writes.*renderDetail:8/);
+  }
+});
+
+test('leading and inline comments stay readable in the renderer without becoming lookup targets', t => {
+  const { view, fail } = fixture(t, [
+    '<script>',
+    '/* lead */ function renderHome() {',
+    "  // retired mark('legacy')",
+    '  const x = 1; // default quantity',
+    '  return x;',
+    '}',
+    "const pages = { home: { title: 'Home', render: renderHome } };",
+    '</script>',
+  ].join('\n'));
+  assert.match(view(), /2-6 home/);
+  const output = view('--screen', 'home');
+  assert.match(output, /3: .*retired/);
+  assert.match(output, /4: .*default quantity/);
+  assert.match(output, /5: .*return x/);
+  assert.match(fail('--element', 'legacy'), /not found/i);
+});
+
+test('adjacent data scripts at the end of a host line leave no padding', t => {
+  const data = '<script type="application/json">' + 'x'.repeat(4000) + '</script>';
+  const { view } = fixture(t, '<section data-screen-id="home">\n<p>Hi</p>' + data + data + '\n</section>');
+  assert.match(view('--screen', 'home'), /2: <p>Hi<\/p>\n3: <\/section>/);
+});

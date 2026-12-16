@@ -253,3 +253,39 @@ test('invalid ranges, mixed modes and non-UTF-8 input fail without writing', t =
   assert.equal(fs.readFileSync(file, 'utf8'), '// @inline:assets/camera.js\n');
   fails(/UTF-8/, '--view', fixture(t, Buffer.from([0xff])));
 });
+
+test('one range query reads scattered code once in original order, including folded boundaries', t => {
+  const file = fixture(t, [
+    'first', '<script>', '// @inline:assets/camera.js', 'doNotRead();',
+    '// @end-inline:assets/camera.js', '</script>', 'skip', 'eighth', 'ninth', 'tenth',
+  ].join('\r\n'));
+  const output = run('--view', file, '--lines', '9-10,1,5,3-4,8-9,10');
+  assert.equal(output, run('--view', file, '--lines', '1') +
+    run('--view', file, '--lines', '3') + run('--view', file, '--lines', '8-10'));
+  assert.doesNotMatch(output, /doNotRead|skip/);
+  for (const value of ['1,', ',2', '1,,2', '2,3-1', '2,0', '2,3.1']) {
+    fails(/--lines/, '--view', file, '--lines', value);
+  }
+});
+
+test('language views isolate adjacent tags, data scripts and comments sharing one line', t => {
+  const file = fixture(t, '<!-- <script>phantom()</script> --><script type="application/json">{"x":"phantom"}</script>' +
+    '<style>.target { color: green }</style><script type="module">function dispatch() { return 1; }</script>');
+  assert.match(run('--view', file, '--logic', 'dispatch'), /Definition.*1/);
+  assert.match(run('--view', file, '--styles', '.target'), /1: .*green/);
+  fails(/No host/, '--view', file, '--logic', 'phantom');
+  for (const flags of [['--logic', '--styles'], ['--logic', '--full'], ['--styles', '--lines'], ['--styles', ' ']]) {
+    fails(/Usage/, '--view', file, ...flags);
+  }
+});
+
+test('line suggestions from several style blocks can be reused directly', t => {
+  const file = fixture(t, '<style>.a{color:blue}</style>\n<p>other</p>\n<style>.b{color:red}</style>');
+  const output = run('--view', file, '--styles');
+  const ranges = output.match(/--lines (\S+)/)[1];
+  assert.equal(ranges, '1,3');
+  const lines = run('--view', file, '--lines', ranges);
+  assert.equal(lines, run('--view', file, '--lines', '1, 3'));
+  assert.match(lines, /blue.*\n3: .*red/);
+  assert.doesNotMatch(lines, /other/);
+});

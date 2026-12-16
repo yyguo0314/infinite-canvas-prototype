@@ -17,7 +17,7 @@ mkdir -p "$package/assets" "$package/references" "$package/scripts" "$package/te
 cp SKILL.md "$package/"
 cp assets/*.js assets/*.css assets/icon.svg "$package/assets/"
 cp references/*.md "$package/references/"
-cp scripts/inline-assets.mjs "$package/scripts/"
+cp scripts/inline-assets.mjs scripts/init.mjs scripts/style-view.mjs scripts/logic-view.mjs "$package/scripts/"
 cp templates/*.html "$package/templates/"
 
 if [ "${1-}" = --check ]; then
@@ -85,6 +85,12 @@ NODE
   grep -q ' detail ' "$work/index.txt"
   node scripts/inline-assets.mjs --view "$work/starter.html" --screen detail --element save > "$work/target.txt"
   grep -q 'data-proto-el="save"' "$work/target.txt"
+  node scripts/inline-assets.mjs --init "$work/new.html" --title Test --screen home=Home --screen detail=Detail > "$work/init.txt"
+  node scripts/inline-assets.mjs --check --require-core "$work/new.html"
+  node scripts/inline-assets.mjs --view "$work/new.html" --styles --product-bg > "$work/styles.txt"
+  grep -q -e '--product-bg' "$work/styles.txt"
+  node scripts/inline-assets.mjs --view "$work/new.html" --logic locate > "$work/logic.txt"
+  grep -q 'locate' "$work/logic.txt"
   # Strict mode checks pairing, but cannot detect a wholly missing optional pair.
   for component in canvas-nav preview-hints; do
     grep -Fq "[@inline:assets/$component.js," "$work/starter.txt" || { echo "Missing starter component: $component" >&2; exit 1; }

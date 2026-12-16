@@ -12,7 +12,9 @@ UTF-8 HTML. Append the narrowest known query first. This never executes or chang
 | `--element save` | Look up a control by ID |
 | `--screen detail --element save` | Disambiguate a control shared by several screens |
 | `--notes feedback.md` | Locate annotation targets and recognizable direct edits in the **Copy for AI** Markdown export |
-| `--lines 1054` or `--lines 1048-1056` | Substitute the original line numbers from a match |
+| `--styles` or `--styles --product-ink` | Inspect host style blocks, shared selectors, variable definitions and uses |
+| `--logic` or `--logic state.saved` | Map host functions, callers, state access and possible affected pages |
+| `--lines 1054`, `--lines 1048-1056` or `--lines 45,88-97,310` | Read original locations in source order, once per line or fold |
 | `--full` | Inspect the full folded file when necessary |
 
 - Use stable [starter](../templates/starter.html) IDs (`data-screen-id`, `data-proto-el`,
@@ -29,6 +31,20 @@ UTF-8 HTML. Append the narrowest known query first. This never executes or chang
   lines. A range inside a fold returns its summary.
 - Unmarked files work. Small files without recognizable screens may default to folded text.
   Invalid markers anywhere can stop a query. Repair only the reported boundaries and retry.
+
+### Global design and business changes
+
+- Trace a shared color, variable, selector or property with `--styles '#183d3a'`,
+  `--styles --product-ink`, `--styles .stop` or `--styles border-radius`. Follow aliases,
+  theme overrides and media queries. Edit the common product definition once. Keep tool
+  styles separate. Inline attributes, script-generated styles and the computed cascade
+  require checking representative screens in the browser.
+- Trace functions, literal actions or fields with `--logic render`, `--logic save` or
+  `--logic state.saved`. Collect related source ranges, then update the shared rule
+  and affected callers together. Inspect dynamic dispatch, aliases, inline handlers
+  and embedded frames separately. Exercise each affected path and an unaffected one.
+- Both views omit managed components and embedded data. They are static search aids.
+  Confirm matches against original code and refresh line numbers after edits.
 
 ## Preserve identity and storage
 

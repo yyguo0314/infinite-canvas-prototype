@@ -30,6 +30,7 @@ body {
 }
 
 /* Product styles and copy stay independent of the tools. */
+/* @sample:styles */
 [data-screen-id] {
   width: 360px; height: 404px; overflow: clip; border-radius: 20px; box-shadow: 0 4px 24px #162d2614;
   color-scheme: light; color: #183d3a; background: #fffdf7; font: 16px/1.6 system-ui, sans-serif;
@@ -53,12 +54,14 @@ time, #when { color: #51716c; font-variant-numeric: tabular-nums; }
 #save[aria-pressed="true"] { color: #18584f; background: #e2efe7; }
 #save::before { content: '☆ '; }
 #save[aria-pressed="true"]::before { content: '★ '; }
+/* @end-sample */
 </style>
 </head>
 <body>
 <header class="ic-pref-bar">
   <div class="cs-toolbar">
     <div class="ic-brand">
+      <!-- @sample:brand -->
       <svg viewBox="0 0 28 28" aria-hidden="true">
         <circle cx="14" cy="14" r="14" fill="#e2efe7"/>
         <circle cx="18" cy="9" r="4" fill="#ee8055"/>
@@ -66,6 +69,7 @@ time, #when { color: #51716c; font-variant-numeric: tabular-nums; }
         <path d="M4 22Q14 21 25 16" fill="none" stroke="#e2efe7" stroke-width="1.5"/>
       </svg>
       <strong>西湖漫步</strong>
+      <!-- @end-sample -->
     </div>
     <div id="directory" hidden></div>
     <div class="ic-views" role="group" aria-label="视图" data-ui-aria-en="View">
@@ -95,6 +99,7 @@ time, #when { color: #51716c; font-variant-numeric: tabular-nums; }
   <div id="pan-surface" aria-hidden="true"></div>
   <div id="canvas-stage" lang="zh-CN">
     <!-- Optional flows SVG and style-overview go beside the screens. -->
+    <!-- @sample:screens -->
     <section data-screen-id="list" data-title="漫步路线">
       <div data-scroll-key="route">
         <div class="trip">
@@ -121,6 +126,7 @@ time, #when { color: #51716c; font-variant-numeric: tabular-nums; }
         <button id="save" data-proto-el="save" data-selector="#save" data-editable="save">收藏景点</button>
       </div>
     </section>
+    <!-- @end-sample -->
   </div>
 </main>
 <div id="zoom" class="ic-zoom" role="group" aria-label="画布缩放" data-ui-aria-en="Canvas zoom" hidden>
@@ -153,8 +159,19 @@ const prev = $('#prev'), next = $('#next'), zoom = $('#zoom'), playPages = $('[d
 const pages = [...stage.querySelectorAll('[data-screen-id]')].map(frame => ({
   frame, screen: frame.dataset.screenId, title: frame.dataset.title
 }));
-const canvasGroups = [{ title: '西湖漫步', pages }];
-const state = { view: 'play', screen: pages[0].screen, fitMode: 'all', stop: 'bridge', saved: new Set() };
+const canvasGroups = [];
+for (const page of pages) {
+  const title = page.frame.dataset.group || document.title;
+  if (canvasGroups.at(-1)?.title !== title) {
+    canvasGroups.push({ title, pages: [] });
+    page.frame.setAttribute('data-group-start', '');
+  }
+  canvasGroups.at(-1).pages.push(page);
+}
+const state = { view: 'play', screen: pages[0].screen, fitMode: 'all' };
+// @sample:state
+Object.assign(state, { stop: 'bridge', saved: new Set() });
+// @end-sample
 const pageById = new Map(pages.map(page => [page.screen, page]));
 const current = () => pageById.get(state.screen);
 let activeFrame;
@@ -269,6 +286,7 @@ viewport.addEventListener('click', event => {
 });
 
 // Product actions bubble only after review has had the chance to intercept them.
+// @sample:actions
 const stops = [...stage.querySelectorAll('.stop')];
 function render() {
   const stop = stops.find(node => node.dataset.protoEl === state.stop);
@@ -290,6 +308,7 @@ $('#save').onclick = () => {
   render();
   refreshComponents();
 };
+// @end-sample
 
 const saved = camera.rememberView(() => state.screen);
 const link = new URLSearchParams(location.hash.slice(1));

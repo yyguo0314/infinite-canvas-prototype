@@ -114,7 +114,7 @@ function sync(source, check, requireCore) {
 }
 
 function parseRange(value) {
-  const match = /^(\d+)(?:-(\d+))?$/.exec(value);
+  const match = /^(\d+)(?:-(\d+))?$/.exec(value.trim());
   const first = Number(match?.[1]);
   const last = Number(match?.[2] ?? first);
   if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last) || first < 1 || last < first) {
@@ -159,10 +159,16 @@ function scriptFolds(source, markup) {
       if (!name) markup.comments.push([match.index, match.index + block.length]);
       cursor = match.index + block.length;
     }
-    if (name?.toLowerCase() !== 'script' || body.length <= 1024) continue;
+    const kind = name?.toLowerCase();
+    if (kind === 'style' && markup?.kind === 'style') markup.blocks.push([match.index, cursor]);
+    if (kind !== 'script' || (body.length <= 1024 && !markup)) continue;
     const attr = Array.from(tag.matchAll(attributes)).find(a => a[1].toLowerCase() === 'type');
     const type = (attr?.[2] ?? attr?.[3] ?? attr?.[4] ?? '').split(';')[0].trim();
-    if (!type.includes('/') || javascript.test(type)) continue;
+    if (markup && markup.kind !== 'style' && (!type || /^module$/i.test(type) || javascript.test(type))) {
+      const start = match.index + tag.length;
+      markup.blocks.push([start, start + body.length]);
+    }
+    if (body.length <= 1024 || !type.includes('/') || javascript.test(type)) continue;
     folds.push({
       start: match.index, end: match.index + block.length,
       summary: `${tag.split('\n').map(s => s.trim()).join(' ')}[${Buffer.byteLength(body)} bytes]</script>`,
@@ -204,13 +210,9 @@ function compactLine(line, targets) {
   return `${head}[${length - 2000} characters omitted]${tail}`;
 }
 
-// Read source declarations only. Never evaluate prototype scripts or load embedded apps.
-function screenIndex(source, offsets, markup, rows) {
-  const pages = [], functions = new Map(), groups = new Map();
-  const open = [];
+function maskComments(rows, offsets, comments) {
   let line = 1;
-  // Keep column offsets usable even when an old control is commented out.
-  for (const [start, end] of markup.comments) {
+  for (const [start, end] of comments.sort((a, b) => a[0] - b[0])) {
     while (offsets[line] <= start) line++;
     for (let n = line; offsets[n - 1] < end; n++) {
       if (!rows[n]) continue;
@@ -218,7 +220,13 @@ function screenIndex(source, offsets, markup, rows) {
       if (from < to) rows[n] = rows[n].slice(0, from) + ' '.repeat(to - from) + rows[n].slice(to);
     }
   }
-  line = 1;
+}
+
+// Read source declarations only. Never evaluate prototype scripts or load embedded apps.
+function screenIndex(source, offsets, markup, rows, code) {
+  const pages = [], functions = new Map(), groups = new Map();
+  const open = [];
+  let line = 1;
   for (const [start, end] of markup.html) {
     const html = source.slice(start, end);
     if (!open.length && !/data-screen-id/i.test(html)) continue;
@@ -247,6 +255,7 @@ function screenIndex(source, offsets, markup, rows) {
       const id = attrs.get('data-screen-id');
       if (!id || id.includes('${')) continue;
       const page = { id, title: attrs.get('data-title') || attrs.get('aria-label'), line, start: line, end: line };
+      page.group = attrs.get('data-group');
       page.from = start + m.index - offsets[line - 1];
       page.to = page.from + tag.length;
       pages.push(page);
@@ -263,8 +272,8 @@ function screenIndex(source, offsets, markup, rows) {
   for (let n = 1; n < rows.length; n++) {
     const text = rows[n];
     if (!text || text.length > 16384 || /^\s*\/\//.test(text)) continue;
-    const fn = text.match(/^(\s*)(?:async\s+)?function\s+([\w$]+)\s*\(/) ||
-      text.match(/^(\s*)(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:function\b|(?:\([^)]*\)|[\w$]+)\s*=>)/);
+    const fn = code[n].match(/^(\s*)(?:async\s+)?function\s+([\w$]+)\s*\(/) ||
+      code[n].match(/^(\s*)(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:function\b|(?:\([^)]*\)|[\w$]+)\s*=>)/);
     if (fn) functions.set(fn[2], { start: n, indent: fn[1] });
     if (text.includes('stageId')) {
       const match = text.match(/\bstageId\s*=\s*\(?\w+\)?\s*=>\s*['"]([^'"]+)['"]\s*\+/);
@@ -309,7 +318,7 @@ function screenIndex(source, offsets, markup, rows) {
       if (rows[n].startsWith(fn.indent + '}')) break;
     }
   }
-  return { pages, functions };
+  return { pages, functions, offsets, scripts: markup.blocks };
 }
 
 function describeIndex({ pages }, size) {
@@ -355,7 +364,7 @@ function noteTargets(text) {
 
 // Scan host lines once for all review targets. A quoted reference in a flow or
 // changelog is not proof that a control exists.
-function elementLocations(rows, pages, requests) {
+function elementLocations(rows, { pages, offsets, scripts }, requests) {
   const wanted = new Map();
   for (const { element } of requests) {
     if (element) wanted.set(element, []);
@@ -375,7 +384,9 @@ function elementLocations(rows, pages, requests) {
       const defined = !!match[3] || definition.test(text.slice(0, match.index));
       const owners = pages.filter(p => p.start <= n && n <= p.end &&
         !(n === p.start && match.index < p.from) && !(n === p.end && match.index >= p.to));
-      locations.push({ n, defined, owners });
+      const position = offsets[n - 1] + match.index;
+      const scripted = !owners.length && scripts.some(([start, end]) => start <= position && position < end);
+      locations.push({ n, defined, owners, scripted });
     }
   }
   return wanted;
@@ -399,18 +410,20 @@ function actionLines(rows) {
   return actions;
 }
 
-function focusSource(rows, { pages, functions }, requests) {
-  const locations = elementLocations(rows, pages, requests);
+function focusSource(rows, index, requests, displayRows) {
+  const { pages, functions } = index;
+  const locations = elementLocations(rows, index, requests);
   const lines = new Map(), hints = new Set();
   let actions;
   function include(start, end = start, owner) {
     for (let n = start; n <= end; n++) {
-      if (!rows[n]?.trim()) continue;
+      const text = owner?.render && displayRows ? displayRows[n] : rows[n];
+      if (!text?.trim()) continue;
       // A minified line may end one screen and start the next.
       const from = n === owner?.start ? owner.from : undefined;
       const to = n === owner?.end ? owner.to : undefined;
       if (!lines.has(n)) lines.set(n, new Set());
-      lines.get(n).add(rows[n].slice(from, to));
+      lines.get(n).add(text.slice(from, to));
     }
   }
   for (const { screen, element } of requests) {
@@ -436,8 +449,10 @@ function focusSource(rows, { pages, functions }, requests) {
     }
     const refs = new Set(), hits = [];
     for (const location of locations.get(element)) {
-      const { n, owners, defined } = location;
+      const { n, owners, defined, scripted } = location;
       if (screen && owners.length && !owners.some(p => p.id === screen)) continue;
+      // Outside the frames only a script can generate a control inside a page.
+      if (screen && defined && !owners.length && !scripted) continue;
       if (defined) hits.push(location);
       else if (!screen || owners.length || mentionsScreen(rows[n], screen)) refs.add(n);
     }
@@ -453,11 +468,12 @@ function focusSource(rows, { pages, functions }, requests) {
         }
       }
     } else {
-      for (const { n, owners } of hits) {
+      for (const { n, owners, scripted } of hits) {
         const owner = owners.find(p => p.id === screen) || owners[0];
-        const label = owners.map(p => p.id).join(', ') || 'Shared or dynamic';
+        const label = owners.map(p => p.id).join(', ') || (scripted ? 'Shared or dynamic' : 'Outside screens');
         hints.add(label + ' · ' + element + ' @' + n + (owner?.render ? ' in ' + owner.render + ':' + owner.start : ''));
-        if (owner && owner.end - owner.start <= 10) include(owner.start, owner.end, owner);
+        if (!owner && !scripted) include(n);
+        else if (owner && owner.end - owner.start <= 10) include(owner.start, owner.end, owner);
         else include(Math.max(owner?.start ?? 1, n - 2), Math.min(owner?.end ?? rows.length - 1, n + 6), owner);
       }
       if (refs.size) hints.add('References: ' + [...refs].slice(0, 12).join(', '));
@@ -485,17 +501,57 @@ function focusSource(rows, { pages, functions }, requests) {
   return [...hints, ...result].join('\n') + '\n';
 }
 
-function view(source, { range, full, requests }) {
-  const [first, last] = range ?? [1, Infinity];
-  const markup = full || range ? null : { html: [], comments: [] };
-  if (!source && !requests) return '';
+// Restrict cross-screen searches to the requested host language. Walk original
+// positions so adjacent tags can share a line without leaking code or data.
+function hostRows(source, offsets, blocks, managed, reader) {
+  const rows = [];
+  let n = 1, fold = 0;
+  for (const [start, end] of blocks) {
+    reader?.reset();
+    while (offsets[n] <= start) n++;
+    for (let i = n; offsets[i - 1] < end; i++) {
+      const left = Math.max(start, offsets[i - 1]);
+      while (managed[fold]?.end <= left) fold++;
+      if (managed[fold]?.start <= left) continue;
+      const right = Math.min(end, offsets[i]);
+      const raw = source.slice(left, right).replace(/\r?\n$/, '');
+      const text = reader ? reader.read(raw, i, left) : raw;
+      rows[i] = rows[i] ? rows[i] + ' ' + text : text;
+    }
+  }
+  return rows;
+}
+
+async function view(source, { ranges, full, requests, kind, query }) {
+  const last = ranges ? ranges.reduce((max, [, end]) => Math.max(max, end), 0) : Infinity;
+  const markup = full || ranges ? null : { html: [], comments: [], kind, blocks: [] };
+  if (!source && !requests && !kind) return '';
   const lines = sourceLines(source);
   const offsets = [0];
   for (const line of lines) offsets.push(offsets.at(-1) + line.length);
-  const folds = inlineFolds(source, lines, offsets).concat(scriptFolds(source, markup)).sort((a, b) => a.start - b.start);
+  const managed = inlineFolds(source, lines, offsets);
+  const data = scriptFolds(source, markup);
+  let index;
+  if (kind === 'style') {
+    const { styleView } = await import('./style-view.mjs');
+    return styleView(hostRows(source, offsets, markup.blocks, managed), query);
+  }
+  if (markup) {
+    const { scriptReader, logicView } = await import('./logic-view.mjs');
+    const reader = scriptReader(query, markup.comments);
+    const host = hostRows(source, offsets, markup.blocks, managed, reader);
+    index = screenIndex(source, offsets, markup, host, reader.code);
+    if (kind === 'script') return logicView(reader, index, query);
+  }
+  const folds = managed.concat(data).sort((a, b) => a.start - b.start);
   const output = [], rows = [];
+  let rangeIndex = 0;
   function emit(start, end, text) {
-    if (end < first || start > last) return;
+    if (ranges) {
+      // Emit overlapping spans and folds only once, in source order.
+      while (ranges[rangeIndex]?.[1] < start) rangeIndex++;
+      if (!ranges[rangeIndex] || end < ranges[rangeIndex][0]) return;
+    }
     if (markup) {
       if (start === end && !text.startsWith('[@inline:')) rows[start] = text;
       return;
@@ -508,31 +564,40 @@ function view(source, { range, full, requests }) {
   let next = 0;
   for (let i = 0; i < lines.length && i < last; i++) {
     let cursor = offsets[i], text = '';
+    function append(chunk) {
+      // Restore original columns only for visible host content. Adjacent
+      // payloads and trailing whitespace do not require any padding.
+      const column = cursor - offsets[i];
+      if (markup && column > text.length && /\S/.test(chunk)) text = text.padEnd(column);
+      text += chunk;
+    }
     while (next < folds.length && folds[next].start < offsets[i + 1]) {
       const fold = folds[next++];
       if (fold.start < cursor) continue;
-      text += source.slice(cursor, fold.start);
+      append(source.slice(cursor, fold.start));
       cursor = fold.end;
       if (cursor <= offsets[i + 1]) {
-        text += fold.summary;
+        if (!markup) text += fold.summary;
       } else {
         if (text.trim()) emit(i + 1, i + 1, text);
         const start = i + 1;
         while (offsets[i + 1] < cursor) i++;
-        emit(start, i + 1, fold.summary);
+        if (!markup) emit(start, i + 1, fold.summary);
         text = '';
       }
     }
-    text += source.slice(cursor, offsets[i + 1]).replace(/\r?\n$/, '');
+    append(source.slice(cursor, offsets[i + 1]).replace(/\r?\n$/, ''));
     if (cursor === offsets[i] || text.trim()) emit(i + 1, i + 1, text);
   }
   if (!markup) return output.join('');
-  const index = screenIndex(source, offsets, markup, rows);
+  // Search only live code, but show the source comments in a requested renderer.
+  const displayRows = requests?.some(r => !r.element) ? rows.slice() : undefined;
+  maskComments(rows, offsets, markup.comments);
   if (!requests && !index.pages.length) {
     const visibleSize = rows.reduce((size, row) => size + row.length + 8, 0);
     if (visibleSize + folds.length * 80 <= 16384) return view(source, { full: true });
   }
-  const text = requests ? focusSource(rows, index, requests) : describeIndex(index, lines.length);
+  const text = requests ? focusSource(rows, index, requests, displayRows) : describeIndex(index, lines.length);
   const limit = requests ? 14000 : 5200;
   if (text.length <= limit) return text;
   const cut = text.lastIndexOf('\n', limit);
@@ -571,14 +636,41 @@ function readSource(file, compact = false) {
   return compact && bytes.length >= 1024 * 1024 ? decodeView(bytes) : bytes.toString('utf8');
 }
 
-function main(args) {
-  const usage = 'Usage: node scripts/inline-assets.mjs <input.html> [--out <output.html>] | --check [--require-core] <input.html> | --view <input.html> [--screen ID [--element ID] | --element ID | --notes FILE | --lines N|START-END | --full]';
+async function main(args) {
+  const usage = 'Usage: node scripts/inline-assets.mjs <input.html> [--out <output.html>] | --check [--require-core] <input.html> | --init NEW.html --title TITLE [--size WxH] [--group NAME] --screen ID=TITLE ... | --view <input.html> [--screen ID [--element ID] | --element ID | --notes FILE | --styles [QUERY] | --logic [QUERY] | --lines N|START-END[,...] | --full]';
+  if (args[0] === '--init') {
+    const [, dest, ...flags] = args;
+    if (!dest || dest.startsWith('-') || !/\.html?$/i.test(dest)) throw Error(usage);
+    const { starterSource, editPoints } = await import('./init.mjs');
+    const template = readSource(new URL('../templates/starter.html', import.meta.url));
+    const html = sync(starterSource(template, flags, usage), false, false);
+    sync(html, true, true);
+    const points = editPoints(html);
+    const fd = fs.openSync(dest, 'wx');
+    try {
+      try { fs.writeFileSync(fd, html); }
+      finally { fs.closeSync(fd); }
+    } catch (error) {
+      fs.unlinkSync(dest);
+      throw error;
+    }
+    process.stdout.write(points);
+    return;
+  }
   if (args[0] === '--view') {
     const [, input, ...flags] = args;
     if (!input || input.startsWith('-')) throw Error(usage);
     const options = {};
     if (flags.length === 1 && flags[0] === '--full') options.full = true;
-    else if (flags.length) {
+    else if (flags[0] === '--styles' || flags[0] === '--logic') {
+      const [mode, query] = flags;
+      const styles = mode === '--styles';
+      const reserved = /^--(?:view|init|full|check|out|lines|notes|screen|element|logic|styles|require-core)$/;
+      const cssVariable = styles && /^--[\w-]+$/.test(query) && !reserved.test(query);
+      if (flags.length > 2 || (query != null && (!query.trim() || (query.startsWith('--') && !cssVariable)))) throw Error(usage);
+      options.kind = styles ? 'style' : 'script';
+      options.query = query;
+    } else if (flags.length) {
       const query = new Map();
       for (let i = 0; i < flags.length; i += 2) {
         const key = flags[i], value = flags[i + 1];
@@ -587,11 +679,11 @@ function main(args) {
         query.set(key, value);
       }
       if (query.size > 1 && (query.has('--lines') || query.has('--notes'))) throw Error(usage);
-      if (query.has('--lines')) options.range = parseRange(query.get('--lines'));
+      if (query.has('--lines')) options.ranges = query.get('--lines').split(',').map(parseRange).sort((a, b) => a[0] - b[0]);
       else if (query.has('--notes')) options.requests = noteTargets(readSource(query.get('--notes')));
       else options.requests = [{ screen: query.get('--screen'), element: query.get('--element') }];
     }
-    process.stdout.write(view(readSource(input, !options.full && !options.range), options));
+    process.stdout.write(await view(readSource(input, !options.full && !options.ranges), options));
     return;
   }
 
@@ -624,7 +716,7 @@ function main(args) {
 }
 
 try {
-  main(process.argv.slice(2));
+  await main(process.argv.slice(2));
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

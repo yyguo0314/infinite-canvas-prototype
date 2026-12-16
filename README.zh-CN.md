@@ -86,12 +86,14 @@ git clone https://github.com/yyguo0314/prototype-design.git ~/.codex/skills/prot
 
 ## 单文件内嵌与迭代
 
-新原型可直接使用[双页面模板](templates/starter.html)。内嵌大型 gzip 数据时，可按需接入[后台解压组件](references/wiring.md#embedded-archives)。默认模板不加载该组件。
+直接用自然语言描述产品或改动即可。AI 会按需求选择页面、分组和查询范围，无需先写批注。也可以手动运行以下命令。
 
 ```sh
-node scripts/inline-assets.mjs templates/starter.html --out prototype.html
+node scripts/inline-assets.mjs --init prototype.html --title 订单管理 --size 1440x900 --group 销售 --screen list=订单列表 --screen detail=订单详情
 node scripts/inline-assets.mjs --check --require-core prototype.html
 ```
+
+`--init` 只创建新文件，自动分配独立 ID，接好工具栏、评审工具和页面导航。按提示的源码位置补齐产品样式、页面内容、状态和交互。可按顺序多次指定 `--group` 和 `--screen`。原来的[双页面示例](templates/starter.html)仍可通过 `templates/starter.html --out example.html` 展开。内嵌大型 gzip 数据时，可按需接入[后台解压组件](references/wiring.md#embedded-archives)。
 
 ### 局部读取原型
 
@@ -100,10 +102,15 @@ node scripts/inline-assets.mjs --check --require-core prototype.html
 ```sh
 node scripts/inline-assets.mjs --view prototype.html
 node scripts/inline-assets.mjs --view prototype.html --screen detail
-node scripts/inline-assets.mjs --view prototype.html --element save
-node scripts/inline-assets.mjs --view prototype.html --screen detail --element save
+node scripts/inline-assets.mjs --view prototype.html --element title
+node scripts/inline-assets.mjs --view prototype.html --screen detail --element title
+node scripts/inline-assets.mjs --view prototype.html --styles --product-ink
+node scripts/inline-assets.mjs --view prototype.html --logic state.screen
+node scripts/inline-assets.mjs --view prototype.html --lines 45,88-97,310
 node scripts/inline-assets.mjs --view prototype.html --notes feedback.md
 ```
+
+单独使用 `--styles` 或 `--logic` 可查看概览。[全局改样式或跨页面重构](references/upgrade.md#global-design-and-business-changes)时，先定位共享规则或调用关系，再一次读取多段源码。动态引用还需在浏览器中核对。
 
 将「复制给 AI」导出的 Markdown 保存为 `feedback.md`。`--notes` 仅定位代码，修改前请核对反馈原文。遇到同名控件或动态生成的标识，可按查询结果中的原始行号补读，例如 `--lines 1048-1056` 或 `--lines 1054`。加 `--full` 可查看旧版的完整折叠视图。请勿用查询结果覆盖原文件。
 
@@ -193,7 +200,10 @@ git tag -a "v${VERSION:?}" --cleanup=verbatim -F release-notes.md
 ├── templates/starter.html    # 预览和画布的双页面示例
 ├── scripts/
 │   ├── package-skill.sh      # 构建并校验发布用 ZIP
-│   └── inline-assets.mjs     # 零依赖单文件资产内嵌与校验脚本
+│   ├── inline-assets.mjs     # 创建、查询、内嵌和校验单文件原型
+│   ├── init.mjs              # 按指定页面和分组生成原型骨架
+│   ├── style-view.mjs        # 定位共享样式和变量引用
+│   └── logic-view.mjs        # 追踪状态、操作和函数调用
 ├── assets/                   # 可直接内嵌的零依赖 CSS/JS 组件
 │   ├── icon.svg              # Skill 图标
 │   ├── archive.js            # 可选的 gzip 后台解压与本地回退

@@ -12,24 +12,36 @@ It must open in a modern browser without a build, server or external dependency.
 
 ## Existing HTML（局部读取与修改）
 
-First run `node scripts/inline-assets.mjs --view <file>` from the skill directory **with the
-narrowest known target**. Use the default page index for discovery.
+Infer the target from the user's words. No annotation, ID or command is needed from them.
+Run `node scripts/inline-assets.mjs --view <file>` from the skill directory with the narrowest
+known query. Omit the query for a page index.
 
-- `--notes feedback.md` locates code. Confirm scope and edits in the original AI export.
-- `--screen detail` and `--element save` work separately or together.
-- Check uncertain or dynamic [matches](references/upgrade.md#inspect-before-editing) by
-  original line (`--lines N` or `--lines START-END`). Use `--full` only for the full folded view.
+- Local edits use `--screen detail` or `--element save` or both. For exported notes use
+  `--notes feedback.md` and confirm scope and edits in the original export.
+- Global design uses `--styles` for the palette and shared selectors. Trace a variable,
+  selector, color or property with e.g. `--styles --product-ink`. Check theme overrides.
+- Cross-screen changes use `--logic` for an overview or `--logic NAME` for a function,
+  `state.field` or action. Check readers, writers and shared callers before editing.
+- Read related original ranges together, e.g. `--lines 45,88-97,310-312`. Verify
+  [static candidates](references/upgrade.md#inspect-before-editing) in affected flows.
+  Reserve `--full` for the full folded view.
 
 This read-only view never runs prototype scripts. Never write it back. Keep host code,
 IDs and data outside managed blocks. Edit shared code in `assets/` and sync it at delivery.
 
 ## Choose the scope（按任务启用能力）
 
-For a new prototype run `node scripts/inline-assets.mjs templates/starter.html --out prototype.html`
-with a new output path. Replace the [sample](templates/starter.html) ID, branding, screens
-and interactions. Keep the header and Canvas zoom bar intact. Use bundled components and
-tool styles for every scope. Scope product styles to screens and samples. Preserve working
-features on revision.
+For new work derive titles, groups, IDs and dimensions from the brief. Create a fresh file.
+
+```sh
+node scripts/inline-assets.mjs --init prototype.html --title "Orders" --size 1440x900 --group "Sales" --screen list=Orders --screen detail=Details
+```
+
+Repeat `--group` and `--screen` in navigation order. The command builds the [starter](templates/starter.html)
+with a unique ID and wired base tools. Use the printed line numbers to fill in branding,
+scoped CSS, screen contents, `state`, rendering and actions. Navigate with `locate(id)`.
+Call `refreshComponents()` after changing rendered markup. Never deliver empty frames.
+Keep the shared toolbar, zoom bar and working features intact. Never reinitialize a revision.
 
 - **探索稿 / 快速验证** — Include Play, Infinite Canvas, the page directory, preferences, real interactions,
   direct editing (`E`), DOM annotations (`A`) and click hints (`preview-hints`).
@@ -42,7 +54,8 @@ features on revision.
 
 Read only matching sections once, using the [wiring index](references/wiring.md).
 
-- Generation and integration require Base plus selected Canvas, Play and review features.
+- With the generated base intact, read only the sections for features you add or change.
+  Read Base when wiring the host yourself.
 - For local edits, follow only the affected sections.
 - For notes, read [review and export](references/wiring.md#review), [changelog](references/wiring.md#changelog)
   and [identity](references/upgrade.md#preserve-identity-and-storage).
